@@ -1,0 +1,144 @@
+import {letters,label} from './engine.js'
+export const $ = s=>document.querySelector(s)
+if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+  document.addEventListener('pointermove',e=>{
+    const el=e.target.closest('#panel,#tools,nav a[aria-current]')
+    if(!el)return
+    const box=el.getBoundingClientRect()
+    el.style.setProperty('--mx',(e.clientX-box.left)+'px')
+    el.style.setProperty('--my',(e.clientY-box.top)+'px')
+  })
+}
+const icons={
+ book:'M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14',
+ grid:'M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16',
+ puzzle:'M3 8 8 3l5 5-5 5zM12 16l4-4 5 5-4 4zM3 16l2-2m4 4-2 2M16 3l5 5-4 4',
+ users:'M2 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M12.5 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M16 3a4 4 0 0 1 0 8m2 3a5 5 0 0 1 4 5v1',
+ chart:'M4 20V10m7 10V4m7 16v-7',
+ sound:'M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14',
+ mute:'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
+ list:'M8 5h13M8 12h13M8 19h13M3 5h.4M3 12h.4M3 19h.4',
+ arrow:'M4 12h16m-6-6 6 6-6 6',
+ back:'M20 12H4m6-6-6 6 6 6',
+ reset:'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+ undo:'M4 10h11a6 6 0 0 1 0 12h-4M10 4l-6 6 6 6',
+ close:'M5 5l14 14M5 19 19 5',
+ focus:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+ shrink:'M3 9h6V3m6 0v6h6m0 6h-6v6m-6 0v-6H3',
+ hint:'M9 17c0-4-4-4-4-9a7 7 0 1 1 14 0c0 5-4 5-4 9zM10 21h4',
+ demo:'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M10 8l6 4-6 4z',
+ target:'M21 12a9 9 0 1 1-9-9m5 9a5 5 0 1 1-5-5m0 5 9-9m-4 4V3m0 4h4',
+ check:'M4 12l5 5L20 6',
+ left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
+ copy:'M8 8h12v13H8zM4 16V3h12',
+ send:'M4 12h16M14 6l6 6-6 6',
+ wifi:'M2 8q10-9 20 0M6 12q6-6 12 0m-9 4q3-3 6 0m-3 4h.01',
+ flag:'M5 22V3c5-4 9 4 15 0v11c-6 4-10-4-15 0',
+ download:'M3 16v5h18v-5M12 3v12m-5-5 5 5 5-5',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M12 11v6m0-11v1',
+ shuffle:'M3 6h2c6 0 7 12 12 12h4m-3-3 3 3-3 3M3 18h2q2 0 4-3m5-6q1-3 4-3h3m-3-3 3 3-3 3',
+}
+export const icon=(name,size=18)=>`<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[name]}"/></svg>`
+export const btn=(id,txt,img='',cls='',disabled=false)=>`<button type="button" data-act="${id}" class="${cls}" ${disabled?'disabled':''}>${img?icon(img):''}${txt}</button>`
+export const tool=(id,img,title)=>`<button type="button" data-act="${id}" aria-label="${title}" title="${title}" class="icon-btn">${icon(img,20)}</button>`
+export const stone=c=>`<i class="mini s${c}" aria-hidden="true"></i>`
+export const read=(key,d)=>{try{return JSON.parse(localStorage.getItem('zkgo.'+key))??d}catch{return d}}
+export const save=(key,v)=>{try{localStorage.setItem('zkgo.'+key,JSON.stringify(v))}catch{}}
+let sound=read('sound',true),ctx,timer,coords=read('coords',true)
+export function clickStone(white=false) {
+  if(!sound || !window.AudioContext) return
+  try{
+    ctx ||= new AudioContext()
+    if(ctx.state==='suspended')ctx.resume()
+    const t=ctx.currentTime
+    for(const [hz,amp,dur] of [[780,.095,.055],[1450,.06,.038],[2300,.035,.02],[360,.07,.085]]) {
+      const osc=ctx.createOscillator(),gain=ctx.createGain()
+      osc.frequency.value=hz*(white?1.1:1)*(1+Math.random()*.035)
+      gain.gain.setValueAtTime(amp,t)
+      gain.gain.exponentialRampToValueAtTime(.0001,t+dur)
+      osc.connect(gain).connect(ctx.destination)
+      osc.start(t);osc.stop(t+dur)
+    }
+  }catch{}
+}
+export function toast(msg){
+  const el=$('#toast')
+  el.textContent=msg;el.classList.add('on')
+  clearTimeout(timer);timer=setTimeout(()=>el.classList.remove('on'),2550)
+}
+const dialog=$('dialog')
+export function close(){dialog.close()}
+export function modal(title,content){
+  dialog.innerHTML=`<div class="modal-head"><h2 id="modalTitle">${title}</h2>${tool('close','close','关闭')}</div><div class="modal-body">${content}</div>`
+  if(!dialog.open)dialog.showModal()
+  dialog.scrollTop=0
+}
+dialog.addEventListener('click',e=>{if(e.target===dialog)close()})
+export function header(active){
+  const root=active===2?'../':'./'
+  $('header').innerHTML=`<div class="mast">
+    <a class="logo" href="${root}" aria-label="泽坤围棋首页"><img src="${root}assets/mark.svg" width="44" height="44" alt="">泽坤<span>围棋</span></a>
+    <nav>${['互动课堂','棋力训练','双人对弈'].map((t,i)=>`<a href="${root+['','#practice','play/'][i]}" ${i===active?'aria-current="page"':''}>${icon(['book','grid','users'][i],20)}${t}</a>`).join('')}</nav>
+    <div class="prefs">${tool('sound',sound?'sound':'mute',sound?'关闭音效':'开启音效')}<b></b>${active===2?btn('help','对弈规则','info'):btn('progress','学习进度','chart')}</div>
+  </div>`
+}
+
+let shown, moveHandler
+const board=$('#board')
+export function renderBoard(state,options={}) {
+  shown=[state,options]
+  const {n,b,last,turn}=state
+  const {target,dead=[],owners,canPlay=true,animate=false,wrong,preview=turn,inspect}=options
+  const pad=n===9?8.7:n===13?6.6:5.2
+  const d=(100-2*pad)/(n-1)
+  const stars=n===9?[2,6]:n===13?[3,9]:[3,9,15]
+  const pos=i=>pad+d*i
+  board.style.setProperty('--d',d+'%')
+  board.className='board n'+n+(canPlay?' active':'')+(' turn'+preview)
+  let svg='',cells=''
+  for(let i=0;i<n;i++){
+    svg+=`M${pos(i)},${pad}V${100-pad}M${pad},${pos(i)}H${100-pad}`
+    if(coords)cells+=`<span class="coord" style="top:${pad*.36}%;left:${pos(i)}%">${letters[i]}</span><span class="coord" style="left:${pad*.36}%;top:${pos(i)}%">${n-i}</span>`
+  }
+  for(let p=0;p<b.length;p++){
+    const x=p%n,y=Math.floor(p/n),c=b[p]
+    const star=(stars.includes(x)&&stars.includes(y))||x===y&&x===(n-1)/2
+    let cls=c?'piece s'+c+(p===last?' last':'')+(animate&&p===last?' drop':'')+(dead.includes(p)?' dead':''):'empty'+(star?' star':'')
+    if(target===p)cls+=' target'
+    if(inspect?.points.has(p))cls+=' selected-stone'
+    if(inspect?.liberties.has(p))cls+=' liberty'
+    if(wrong===p)cls+=' wrong'
+    cells+=`<button class="point ${cls}" data-p="${p}" aria-label="${label(n,p)}${['',' 黑子',' 白子'][c]}" style="left:${pos(x)}%;top:${pos(y)}%" tabindex="${p===(last>=0&&last!=null?last:(b.length-1)/2)?0:-1}">${owners&&owners[p]&&(!c||dead.includes(p))?'<i class="area a'+owners[p]+'"></i>':''}</button>`
+  }
+  const focused=board.contains(document.activeElement)?document.activeElement.dataset.p:null
+  board.innerHTML=`<svg class="lines" viewBox="0 0 100 100"><path d="${svg}" fill="none"/><rect x="${pad}" y="${pad}" width="${100-2*pad}" height="${100-2*pad}" fill="none"/></svg>`+cells
+  if(focused!=null) board.querySelector('[data-p="'+focused+'"]')?.focus({preventScroll:true})
+}
+board.onclick=e=>{const el=e.target.closest('[data-p]');if(el)moveHandler(+el.dataset.p)}
+board.onkeydown=e=>{
+  const n=shown[0].n,p=Number(e.target.dataset.p)
+  const q=({ArrowUp:p-n,ArrowDown:p+n,ArrowLeft:p-1,ArrowRight:p+1})[e.key]
+  if(q!=null){e.preventDefault();board.querySelector('[data-p="'+q+'"]')?.focus()}
+}
+export const boardExtras=()=>tool('coords','grid','显示或隐藏坐标')+tool('full',document.body.classList.contains('full')?'shrink':'focus','切换大棋盘')
+function full(){
+  document.body.classList.toggle('full')
+  const el=$('[data-act=full]')
+  el.innerHTML=icon(document.body.classList.contains('full')?'shrink':'focus',20)
+}
+export function bind(move,action) {
+  moveHandler=move
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dialog.open&&document.body.classList.contains('full'))full()})
+  document.addEventListener('click',e=>{
+    const el=e.target.closest('[data-act]')
+    if(!el)return
+    const a=el.dataset.act
+    if(a==='sound'){
+      sound=!sound;save('sound',sound);el.outerHTML=tool('sound',sound?'sound':'mute',sound?'关闭音效':'开启音效')
+      if(sound)clickStone();toast(sound?'落子音效已开启':'落子音效已关闭')
+    }else if(a==='close')close()
+    else if(a==='coords'){coords=!coords;save('coords',coords);renderBoard(...shown)}
+    else if(a==='full')full()
+    else action(a)
+  })
+}
