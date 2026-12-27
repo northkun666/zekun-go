@@ -4,7 +4,7 @@ const edge=p=>Math.min(p%19,18-p%19,Math.floor(p/19),18-Math.floor(p/19))
 const distance=(p,q)=>Math.abs(p%19-q%19)+Math.abs(Math.floor(p/19)-Math.floor(q/19))
 
 // Rank only moves that pass the same capture, suicide and superko checks as human moves.
-function candidates(h,net,k){
+export function candidates(h,net,k){
   const s=h.at(-1),order=Array.from(net.logits.keys()).filter(p=>!s.b[p])
   order.sort((a,b)=>net.logits[b]-net.logits[a])
   const result=[]

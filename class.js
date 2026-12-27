@@ -3,8 +3,8 @@ import {study} from './study.js'
 import {lines,playLine} from './lines.js'
 import {boards,stages} from './course.js'
 import {db,num,passQuiz,plan,persist,completed,quizHTML,answer,recap,mark,doneDay,mistakes} from './learning.js'
-import {atlas} from './atlas.js'
-import {openReview,closeReview,reviewMove,reviewAction} from './review.js'
+const sections={4:()=>import('./review.js'),5:()=>import('./atlas.js'),6:()=>import('./drills.js'),7:()=>import('./demo.js')}
+let section,epoch=0
 import {puzzles,topics,variant} from './puzzles.js'
 import {index,play,count,label,group,nameOf} from './engine.js'
 import {$,icon,stone,btn,renderBoard,modal,toast,close,header,bind,boardExtras,clickStone} from './ui.js'
@@ -12,22 +12,47 @@ import {$,icon,stone,btn,renderBoard,modal,toast,close,header,bind,boardExtras,c
 let mode,id,q,h,step,rotation,hint,wrong,error,done,auto,busy,pending,forget,inspect
 let phase,quiz,pick,trial,reference
 const panel=$('#panel')
-function enter(){
+async function enter(){
+  const current=++epoch
   clearTimeout(pending);clearTimeout(forget);close();trial=null
   document.body.classList.remove('full')
-  if(mode===4)closeReview()
+  section?.closeReview?.()
+  section?.closeDrills?.()
+  section?.closeDemo?.()
+  section=null
   const route=location.hash
   const term=/^#atlas(?:-(\d+))?$/.exec(route)
-  mode=term?5:({'#practice':1,'#plan':3,'#review':4})[route]||0
+  const drills=/^#drills(?:-(\d+-\d+))?$/.exec(route)
+  mode=term?5:drills?6:({'#practice':1,'#plan':3,'#review':4,'#demo':7})[route]||0
   $('main').hidden=mode===3||mode===5;$('#plan').hidden=!$('main').hidden
+  if($('#plan').hidden)$('#plan').replaceChildren()
   $('#plan').setAttribute('aria-label',term?'棋理图解':'三十天学习计划')
   document.body.classList.toggle('school',mode===0)
-  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室','棋理图解'][mode]
-  header(mode)
+  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室','棋理图解','实战错题','全局示范'][mode]
+  header(mode===6?1:mode===7?3:mode)
+  document.body.dataset.page=mode
   window.scrollTo(0,0)
-  if(term)return atlas(Number(term[1]))
+  if(sections[mode]){
+    const el=term?$('#plan'):panel
+    if(!term)$('#tools').replaceChildren()
+    el.innerHTML='<p class="section-status" role="status">正在打开…</p>'
+    try{
+      const next=await sections[mode]()
+      if(current!==epoch)return
+      section=next
+      if(term)return next.atlas(Number(term[1]))
+      if(drills)return next.openDrills(drills[1])
+      if(mode===7)return next.openDemo()
+      return next.openReview()
+    }catch(error){
+      if(current!==epoch)return
+      console.warn('页面加载失败',error.message)
+      el.innerHTML='<p class="section-status">暂时打不开此页，请检查网络。<button class="outline">刷新重试</button></p>'
+      el.querySelector('button').onclick=()=>location.reload()
+      return
+    }
+  }
   if(mode===3)return plan()
-  if(mode===4)return openReview()
   const target=/^#day-(\d+)$/.exec(route)
   const day=target?Math.min(29,Math.max(0,+target[1]-1)):db.day
   load(mode?db.practice:day)
@@ -56,7 +81,9 @@ function draw(animate=false){
   renderBoard(s,{animate,wrong,target:inspect?null:target,inspect,canPlay:phase<2&&!busy&&!done&&!auto,owners:done&&q.area?count(s).owners:null})
 }
 function move(p,byDemo=false){
-  if(mode===4)return reviewMove(p)
+  if(mode===6)return section?.drillMove(p)
+  if(mode===7)return section?.demoMove()
+  if(mode===4)return section?.reviewMove(p)
   if(reference){toast('点击「接着试下」可从这一步另摆变化');return}
   if(trial){
     const state=play(trial,p)
@@ -128,7 +155,7 @@ function render(animate=false){
   const topic=mode?topics[Math.floor(id/3)]+'训练':d.stage.name+'篇'
   const head=`<div class="eyebrow"><div class="lesson-tag"><span>${topic}</span><i></i>第 ${num(id+1)} ${mode?'题':'天'}${mode?'':' · '+d.minutes+' 分钟'}</div>${btn('menu',mode?'题目列表':'课程目录','list','catalog')}</div>`
   if(mode){
-    panel.innerHTML=head+intro+coaching()+`<div class="bottom"><div class="progress-label"><span>已解题</span><span><em>${db.puzzles.length}</em> / ${puzzles.length}</span></div>
+    panel.innerHTML=head+'<a class="drill-link" href="#drills">'+icon('puzzle')+' 实战错题 · 针对性练习 '+icon('arrow',16)+'</a>'+intro+coaching()+`<div class="bottom"><div class="progress-label"><span>已解题</span><span><em>${db.puzzles.length}</em> / ${puzzles.length}</span></div>
       <div class="track"><div style="width:${100*db.puzzles.length/puzzles.length}%"></div></div>
       <div class="steps">${btn('prev','上一题','back','outline',id===0)}${btn('next',(done&&auto?'自己试试':id===puzzles.length-1?'查看题目':'下一题')+icon('arrow'),'','primary')}</div></div>`
     return
@@ -151,7 +178,8 @@ function render(animate=false){
   }
   const back=phase===2&&quiz===1?'上一题':phase?'上一步':'前一天'
   const see=phase<2?btn('line','推演 · '+lines[id][0]+icon('right',15),'demo','study-line',busy||auto&&!done):''
-  panel.innerHTML=head+tabs+content+see+`<div class="steps">${btn('prev',back,'back','outline',!phase&&!id)}${btn('next',caption+icon('arrow'),'','primary',busy||auto&&!done||phase===2&&!db.correct.includes(id*2+quiz))}</div>`
+  const bridge=phase===0?`<div class="course-bridge"><a href="#demo">${icon('demo',17)}全局示范</a><a href="./play/#coach">${icon('hint',17)}AI 带我下 ${icon('arrow',15)}</a></div>`:''
+  panel.innerHTML=head+tabs+content+see+bridge+`<div class="steps">${btn('prev',back,'back','outline',!phase&&!id)}${btn('next',caption+icon('arrow'),'','primary',busy||auto&&!done||phase===2&&!db.correct.includes(id*2+quiz))}</div>`
   if(phase===3){
     $('#notes').value=db.notes[id]||''
     $('#notes').oninput=e=>{db.notes[id]=e.target.value;persist()}
@@ -223,7 +251,9 @@ bind(move,a=>{
     history.replaceState(null,'','#day-'+(db.day+1));enter()
     phase=2;quiz=k%2;render();return
   }
-  if(mode===4)return reviewAction(a)
+  if(mode===4)return section?.reviewAction(a)
+  if(mode===6)return section?.drillAction(a)
+  if(mode===7)return section?.demoAction(a)
   if(mode===3||mode===5)return
   if(a==='line'){
     clearTimeout(forget);resetTrial()

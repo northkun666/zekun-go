@@ -1,12 +1,17 @@
 import {letters,label} from './engine.js'
 export const $ = s=>document.querySelector(s)
 if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').matches) {
+  let frame=0
   document.addEventListener('pointermove',e=>{
+    if(frame)return
     const el=e.target.closest('#panel,#tools,nav a[aria-current]')
     if(!el)return
-    const box=el.getBoundingClientRect()
-    el.style.setProperty('--mx',(e.clientX-box.left)+'px')
-    el.style.setProperty('--my',(e.clientY-box.top)+'px')
+    frame=requestAnimationFrame(()=>{
+      frame=0
+      const box=el.getBoundingClientRect()
+      el.style.setProperty('--mx',(e.clientX-box.left)+'px')
+      el.style.setProperty('--my',(e.clientY-box.top)+'px')
+    })
   })
 }
 const icons={
@@ -77,19 +82,62 @@ export function modal(title,content){
 }
 dialog.addEventListener('click',e=>{if(e.target===dialog)close()})
 const player=new Audio()
+function meter(el,caption,percent){
+  const value=Number.isFinite(percent)?Math.min(100,Math.max(0,percent)):null
+  if(!el.querySelector('progress'))el.innerHTML='<span></span><progress max="100"></progress>'
+  el.firstElementChild.textContent=caption+(value==null?'…':' · '+value+'%')
+  el.lastElementChild.setAttribute('aria-label',caption)
+  if(value==null)el.lastElementChild.removeAttribute('value')
+  else el.lastElementChild.value=value
+}
+const downloads=document.createElement('div')
+downloads.className='downloads'
+document.body.append(downloads)
+function floating(key,title,value){
+  let el=downloads.querySelector('.'+key)
+  if(!title){el?.remove();return}
+  if(!el){
+    el=document.createElement('div')
+    el.className='meter paper '+key
+    downloads.append(el)
+  }
+  meter(el,title,value)
+}
+window.addEventListener('zkgo:loading',({detail})=>floating('model',detail?.loading,detail?.percent))
 const tracks=['','lake','rain'], names=['关闭音乐','湖上清弦','雨夜琴声']
 let track=read('track',0),volume=read('volume',45)
+if(document.documentElement.hasAttribute('data-portable'))track=0
 player.loop=true
 player.volume=volume/100
 document.body.dataset.wood=read('wood',0)
 function musicBadge(){
   document.querySelector('[data-act=music]')?.classList.toggle('playing',!player.paused)
 }
+function buffering(){
+  let value
+  if(track&&player.duration>0&&Number.isFinite(player.duration)){
+    let buffered=0
+    for(let i=0;i<player.buffered.length;i++)buffered+=player.buffered.end(i)-player.buffered.start(i)
+    value=Math.min(100,Math.round(100*buffered/player.duration))
+  }
+  const el=$('#music-progress')
+  const loading=track&&!player.error&&value!==100
+  const caption=player.error?'加载失败，请重选曲目':value===100?'音乐已就绪':'缓冲《'+names[track]+'》'
+  if(el){
+    el.hidden=!track
+    if(track)meter(el,caption,player.error?0:value)
+  }
+  floating('music-load',!dialog.open&&loading?caption:null,value)
+}
+for(const key of ['progress','playing','loadedmetadata','canplaythrough','waiting','error','suspend'])
+  player.addEventListener(key,buffering)
+dialog.addEventListener('close',buffering)
 player.onplaying=player.onpause=musicBadge
 function chooseTrack(i){
   track=i;save('track',i);player.pause()
-  if(!i)return
+  if(!i){player.removeAttribute('src');player.load();buffering();return}
   player.src=new URL('./assets/'+tracks[i]+'.mp3',import.meta.url).href
+  buffering()
   player.play().catch(e=>{
     if(e.name!=='AbortError')toast('音乐未能播放，请重新选择曲目')
   })
@@ -100,8 +148,10 @@ document.addEventListener('click',e=>{
 },{once:true,capture:true})
 function musicMenu(){
   modal('背景音乐',`<div class="sound-list">${names.map((n,i)=>btn('track-'+i,n+(i===track?icon('check'):''),i?'music':'mute','item '+(i===track?'chosen':''))).join('')}</div>
+  <div class="meter" id="music-progress"></div>
   <label class="volume">音乐音量<input id="volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></label>
   <div class="sound-toggle">落子音效${btn('sound',sound?'已开启':'已关闭',sound?'sound':'mute','outline')}</div>`)
+  buffering()
   $('#volume').oninput=e=>{
     volume=+e.target.value;player.volume=volume/100;save('volume',volume)
     $('dialog output').textContent=volume+'%'
@@ -121,6 +171,11 @@ export function header(active){
     <div class="prefs">${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换棋盘外观')}<b></b><a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
   </div>`
   musicBadge()
+  if(document.documentElement.hasAttribute('data-portable')){
+    $('.logo').removeAttribute('href')
+    $('.gate').remove()
+    $('[data-act=music]').remove()
+  }
 }
 
 let shown, moveHandler

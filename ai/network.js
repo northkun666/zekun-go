@@ -3,13 +3,39 @@ import {group,around,count,play} from '../engine.js'
 
 const weights={}
 let tf
-export async function initNetwork(backend){
+async function weightsFile(progress){
+  const url=new URL('g170.bin',import.meta.url)
+  let cache
+  try{cache=await caches.open('zkgo-g170-f16-v1')}catch{}
+  let stored
+  try{stored=await cache?.match(url)}catch{}
+  const response=stored||await fetch(url)
+  if(!response.ok)throw Error('模型未能下载')
+  const total=5989006
+  if(!response.body)return response.arrayBuffer()
+  const bytes=new Uint8Array(total),reader=response.body.getReader()
+  let offset=0,last=0
+  while(true){
+    const {value,done}=await reader.read()
+    if(done)break
+    bytes.set(value,offset)
+    offset+=value.length
+    const percent=Math.floor(100*offset/total)
+    if(percent!==last)progress({loading:stored?'读取本机模型':'下载棋力模型',percent})
+    last=percent
+  }
+  if(offset!==total)throw Error('模型资源不完整')
+  if(!stored&&cache)cache.put(url,new Response(bytes)).catch(()=>{})
+  progress({loading:'初始化棋力模型'})
+  return bytes.buffer
+}
+export async function initNetwork(backend,progress=()=>{}){
   tf=backend
   tf.wasm.setWasmPaths(new URL('./runtime/',import.meta.url).href)
   tf.wasm.setThreadsCount(1)
   const [shapes,bytes,ready]=await Promise.all([
     fetch(new URL('g170.json',import.meta.url)).then(r=>r.json()),
-    fetch(new URL('g170.bin',import.meta.url)).then(r=>r.arrayBuffer()),
+    weightsFile(progress),
     tf.setBackend('wasm')
   ])
   if(!ready||bytes.byteLength!==5989006)throw Error('模型资源不完整')
@@ -129,7 +155,7 @@ function pool(x,value=false){
   const means=tf.mean(x,[1,2])
   return tf.concat([means,tf.mul(means,.5),value?tf.mul(means,.15):tf.max(x,[1,2])],1)
 }
-export function predict(h){
+export function predict(h,ownership=false){
   const {x,g}=encode(h)
   return tf.tidy(()=>{
     let r=tf.add(conv(tf.tensor4d(x,[1,19,19,22]),'conv1'),mul(tf.tensor2d(g,[1,19]),'ginputw'))
@@ -154,6 +180,7 @@ export function predict(h){
     const win=tf.softmax(tf.add(mul(v2,'v3/w'),weights['v3/b'])).dataSync()[0]
     const score=tf.add(mul(v2,'sv3/w'),weights['sv3/b']).dataSync()[0]*20
     if(!Number.isFinite(win+score+logits[0]))throw Error('无法计算局面')
+    if(ownership)return {logits,win,score,ownership:tf.tanh(conv(v,'vownership/w')).dataSync()}
     return {logits,win,score}
   })
 }

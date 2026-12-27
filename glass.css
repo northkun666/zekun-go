@@ -1,0 +1,194 @@
+/* Shared material, light and motion */
+:root{
+ --glass-edge:inset 1px 1px 1px #fff,inset -1px -1px 1px #ffffff94,inset 0 0 0 2px #ffffff3d,inset 0 0 18px #ffffff40;
+ --float:0 20px 48px -16px #4537233b,0 3px 7px #5643260a;
+ --green:#23594e;--red:#a83b2b;--bright:#b34430
+}
+body:before{background-size:cover;background-position:center;filter:none}
+header{background:none;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:14px 3.4% 0;height:calc(var(--head) + 5px)}
+.mast,.paper,dialog,#tools{
+ --surface:#fffcf360;
+ background:radial-gradient(100% 135% at var(--mx,16%) var(--my,0%),#ffffff91,#fffef92b 57%,#ffffff03),linear-gradient(125deg,#fff9,#fff7ea47 33%,#fbf9ef68 81%,#fff9),var(--surface);
+ border:1px solid #ffffffa3;
+ box-shadow:var(--glass-edge),var(--float);
+ -webkit-backdrop-filter:blur(24px) saturate(145%);backdrop-filter:blur(24px) saturate(145%)
+}
+.mast{border-radius:38px;padding:0 clamp(13px,1.7vw,32px);--surface:#fff9eb48;gap:16px}
+nav a{white-space:nowrap;min-width:0}
+nav a[aria-current],.tabs .picked,.variation .picked,.milestones .picked,.coach-switch.on{
+ color:var(--green);background:linear-gradient(135deg,#ffffffe8,#ffffffe0 45%,#fffdf595);box-shadow:inset 1px 1px 1px #fff,inset -1px -1px 1px #fff,0 2px 5px #423e2614,0 5px 17px #39312212
+}
+nav a[aria-current]{color:var(--red)}
+nav a[aria-current]:after{display:block;width:12px;height:2px;bottom:4px;margin:auto;background:currentColor}
+.prefs .icon-btn{background:#fff7;box-shadow:inset 1px 1px #fffc,0 2px 5px #3d372008;border-radius:50%}
+#tools{--surface:#fff9ec62;min-height:49px;margin-top:21px}
+.paper,dialog{border-radius:30px}
+.paper:not(.stage):not(.classics){background-color:#fdf8ed30}
+dialog{--surface:#fffcf2eb}
+dialog::backdrop{background:#15272040;backdrop-filter:blur(5px)}
+.exercise,.advice,.coach-lead,.hint-idle,.checkpoint,.course-bridge,.score-guide,.drill-link,.guide-goal{
+ padding:17px 19px;border-radius:20px;border:1px solid #ffffffda;box-shadow:inset 0 1px 2px #fffe,0 4px 16px #50422c0a;
+ background:linear-gradient(125deg,#ffffff8c,#fffefd44);backdrop-filter:none;-webkit-backdrop-filter:none
+}
+.exercise.retry{background:#fff0e6c9}.exercise.won{background:#e2f4e3bd}
+.tabs,.journey,.milestones,.drill-tabs{background:linear-gradient(130deg,#755d3510,#68512f08);border:1px solid #fff9;box-shadow:inset 0 2px 5px #41341e0f,0 1px 1px #fff9;backdrop-filter:none;-webkit-backdrop-filter:none}
+.primary,.gate,.outline{box-shadow:inset 0 1px 2px #fff9,inset 0 -2px 2px #51211312,0 6px 18px -6px #36271338}
+.primary,.duel .primary,.gate{color:#fff;letter-spacing:.5px;position:relative;isolation:isolate;overflow:hidden}
+.primary:after,.gate:after{content:'';position:absolute;inset:1px;border-radius:inherit;background:linear-gradient(175deg,#ffffff26,transparent 48%);border:1px solid #ffffff33;pointer-events:none}
+.outline{background:linear-gradient(155deg,#ffffffe8,#fffcf54d);border-color:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}
+.gate,.duel .primary,.drill-link{background:linear-gradient(155deg,#41796c,#215348 80%)}
+.duel .gate{background:#fffcf4a6;color:var(--ink)}
+.guide-title,.course-bridge,.hint-idle,.score-guide,.variation,.guide-title strong,.checkpoint b,.unit-title,.drill-link{display:flex;align-items:center;justify-content:space-between;gap:9px}
+.course-bridge{padding:10px 16px;border-radius:19px;font-size:14px;color:var(--green)}
+.course-bridge a{gap:6px}
+.course-bridge a:last-child{font-weight:600}
+.drill-link{padding:12px 17px;font-size:14px;color:white;border:0}
+.drill-link:hover{color:#fff3d2}
+.drill-link svg:last-child{margin-left:auto}
+.pathways{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-bottom:26px}
+.pathways a{padding:20px 24px;gap:17px;justify-content:flex-start;color:var(--green);border-radius:25px}
+.pathways svg:last-child{margin-left:auto}
+.pathways small,.checkpoint small{display:block;color:#68614e;font-size:13px;line-height:1.65;margin-top:6px}
+.unit-title{font-size:15px;margin:18px 8px 9px;color:var(--green)}
+.unit-title small{font-weight:400;font-size:12px}
+.checkpoint{display:block;padding:13px 15px;margin:9px 0 5px;border-radius:15px}
+.checkpoint b{font-size:14px;color:var(--green)}
+.milestones{display:grid;grid-template-columns:repeat(3,1fr);padding:4px;border-radius:18px;gap:3px}
+.milestones button{padding:9px 3px;border-radius:14px;font-size:14px}
+.modes button{font-size:14px;min-width:0;gap:3px}
+.modes button svg{display:none}
+.section-status{padding:35px;text-align:center}
+.section-status button{display:flex;margin:16px auto}
+.level .fine{min-height:0}
+#panel:has(.coach-lead),#panel:has(.guide-title),#panel:has(.milestones),#panel:has(.report-head),#panel:has(.score-guide){gap:13px;padding:24px 27px}
+#panel:has(.guide-title) h1,#panel:has(.milestones) h1,#panel:has(.coach-lead) h1{font-size:30px;margin:0 0 4px}
+#panel:has(.guide-title) .intro p,#panel:has(.milestones) .intro p,.coach-lead p,.guide-goal,.advice p,.hint-idle p,.score-guide p{font-size:15px;line-height:1.72;letter-spacing:.15px}
+.advice h3,.coach-lead strong,.guide-title strong,.hint-idle,.variation,.advice .atlas-link{color:var(--green)}
+.advice h3{flex-wrap:wrap;gap:5px 10px;font-size:16px}
+.advice h3 b{color:var(--red)}
+.advice p{margin-top:8px}
+.advice .atlas-link,.variation,.drill-tabs{margin-top:12px}
+.advice .mini{width:15px}
+.variation{font-size:14px;min-height:28px;gap:3px}
+.variation button{border-radius:22px;padding:6px;gap:4px}
+.variation .play-suggested{background:#d2ede282;padding:8px 12px;font-weight:600}
+.coach-lead{padding:13px 16px}
+.coach-lead p{margin-block:3px;font-size:14px}
+.coach-lead a,.guide-title,.coach-switch,.drill-tabs button{font-size:14px;color:var(--green)}
+.coach-switch{position:relative;border-radius:24px;padding:6px 10px;background:#fffa}
+.coach-switch:before{content:'';background:#a69e8c;width:19px;height:11px;border-radius:10px;box-shadow:inset 1px 1px 2px #635b4c33}
+.coach-switch:after{content:'';position:absolute;left:12px;width:7px;height:7px;background:#fff;border-radius:100%;transition:transform .2s ease}
+.coach-switch.on:before{background:#2b7960}.coach-switch.on:after{transform:translateX(8px)}
+.journey{display:flex;gap:4px;padding:4px;border-radius:24px}
+.journey span{flex:1;text-align:center;font-size:13px;padding:6px 1px;border-radius:20px;color:#786d58}
+.journey .here{color:white;background:var(--green);box-shadow:inset 0 2px 2px #ffffff45,0 3px 9px #193f3426}
+.journey .past{color:var(--green);background:#fff7}
+.hint-idle .outline,.score-guide button{font-size:14px;min-height:38px;white-space:nowrap;padding-inline:12px}
+.players.compact-players{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.compact-players .player{padding:10px;gap:8px}
+.compact-players h3{font-size:14px;gap:5px;letter-spacing:0}
+.compact-players .player p{font-size:11px;line-height:1.4;letter-spacing:0}
+.compact-players .mini{width:25px}
+.compact-players .player em{display:none}
+.compact-players .turn{background:#e9fff499}
+#tools [data-act=hint-ai]{color:var(--green);font-weight:600}
+.duel .target:after{inset:7%;border:2.5px solid #086553;box-shadow:0 0 0 2px #ffffffda,0 0 0 6px #12806738;background:#fefbd9ae}
+.duel .target:before{background:#086553;width:32%}
+.downloads{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:grid;gap:6px;z-index:15;pointer-events:none}
+.backups{display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:8px;font-size:14px;color:var(--green)}
+.backups button{padding:6px 8px;border-radius:18px;background:#ffffff70}
+.portable-link{font-size:13px;color:var(--green)}
+[data-portable] [data-act=coach],[data-portable] [data-act=ai]{display:none}
+[data-portable] .backups{flex-direction:column}
+[data-portable] .backups button{min-height:48px;border-radius:24px}
+.lan-only{display:flex;align-items:center;gap:9px;font-size:15px;color:var(--green)}
+.lan-only input{flex:none;width:17px;height:17px;accent-color:var(--green)}
+.paste{display:grid;gap:10px}
+.paste textarea{min-height:66px;max-height:100px;word-break:break-all;font-size:14px}
+#panel:has(.backups),#panel:has(.paste){gap:14px}
+.meter{font-size:13px;color:var(--green)}
+.downloads .meter{background-color:#fffcf5ec;width:min(82vw,320px);border-radius:20px;padding:15px 22px}
+#music-progress:not([hidden]){margin-top:15px}
+.meter progress{margin-top:8px;width:100%;display:block;accent-color:var(--green);height:6px;border:0;border-radius:12px;overflow:hidden;background:#24584817}
+.meter progress::-webkit-progress-bar{background:#24584817}
+.meter progress::-webkit-progress-value{background:var(--green);border-radius:15px;transition:width .15s}
+.meter progress:indeterminate{background:linear-gradient(90deg,#23594e12 25%,#3d8c7780 50%,#23594e12 75%) 0 50%/250% 100%;animation:waitbar 1.6s infinite}
+@keyframes waitbar{to{background-position:175% 50%}}
+@keyframes sheet-in{from{opacity:.25;transform:translateY(8px) scale(.99)}to{opacity:1;transform:none}}
+@keyframes lens-in{from{opacity:.5;transform:scale(.95)}65%{transform:scale(1.018)}to{transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  main,.schedule,.library,.reading,dialog[open],.advice,.meter{animation:sheet-in .35s cubic-bezier(.2,.74,.25,1)}
+  .tabs .picked,nav a[aria-current],.journey .here,.answer.yes,.key-moves .picked{animation:lens-in .28s ease-out}
+  button:not(.point):enabled:active,a:active{transform:scale(.965)}
+  @media(hover:hover){
+    .primary:hover,.gate:hover,.outline:hover,.pathways a:hover,.checkpoint:hover{transform:translateY(-2px);box-shadow:inset 1px 1px 2px #fff8,0 10px 21px #35312224}
+    nav a:not([aria-current]):hover,.milestones button:hover{background:#fffb}
+  }
+}
+@media(min-width:961px) and (max-height:820px){
+ .school #panel{gap:13px;padding:22px 26px}
+ .school .unit h1{margin-bottom:8px}
+ .principle p+p{margin-top:8px}
+ main{padding:24px 24px 32px}
+ #panel:has(.coach-lead){padding:20px 26px;gap:11px}
+ .lobby .field h3{margin-bottom:8px}
+ .lobby .level .fine{margin-top:6px}
+}
+@media(max-width:1180px){
+ header{padding-inline:1.9%}.mast{gap:8px;padding-inline:14px}
+ nav a{padding-inline:9px}
+}
+@media(max-width:1040px){
+ nav a{padding-inline:6px}
+ .pathways{gap:12px}.pathways a{padding:17px;gap:10px}
+ .pathways small{font-size:12px}
+ #panel:has(.coach-lead),#panel:has(.guide-title),#panel:has(.milestones),#panel:has(.report-head),#panel:has(.score-guide){padding:20px;gap:12px}
+ .variation button{font-size:13px}
+}
+@media(max-width:910px){
+ .mast{padding-inline:12px}
+ .mast .logo{font-size:27px;gap:5px}.mast .logo img{width:34px;height:34px}
+ .prefs b{display:none}
+ .mast .gate{font-size:14px;padding:9px 11px}
+ nav a{padding-inline:5px}
+}
+@media(max-width:779px){
+ header{padding:9px 3% 0;height:auto}
+ .mast{padding:8px 12px 5px;border-radius:26px;gap:1px}
+ .mast nav{height:42px}.mast nav a{height:36px}
+ .mast nav a[aria-current]:after{display:none}
+ .duel .mast nav{height:36px;font-size:14px}
+ .pathways{grid-template-columns:1fr;gap:9px}
+ .pathways a{padding:14px 20px;border-radius:18px}
+ .pathways small{margin-top:3px}
+ #tools{margin-top:16px;min-height:43px}
+ .paper{border-radius:23px}
+ .milestones button{font-size:13px}
+ .hint-idle,.advice,.guide-goal,.score-guide{padding:14px}
+}
+@media(max-width:450px){
+ .mast nav a{padding-inline:4px;font-size:clamp(12px,3.45vw,15px)}
+ .mast .logo{font-size:26px}
+ .mast .icon-btn{width:31px;height:31px}
+ .modes button,.drill-tabs button{font-size:13px}
+ .modes{gap:1px;padding:3px}
+ .variation button{font-size:12px}
+ .diagnosis{padding:14px}
+ .course-bridge{font-size:13px}
+ .compact-players .mini{width:20px}
+ .compact-players .player{padding:9px 6px}
+ .compact-players h3{font-size:13px}
+}
+@media(max-width:365px){
+ #panel:has(.coach-lead),#panel:has(.guide-title),#panel:has(.milestones),#panel:has(.report-head),#panel:has(.score-guide){padding:14px}
+ .mast{padding-inline:8px}
+ .mast .gate{padding:8px;font-size:13px;gap:3px}
+ .mast nav a{padding-inline:2px}
+ .mast .logo img{width:29px;height:29px}
+ .mast .logo{font-size:24px}
+ .milestones button{font-size:12px}
+ .variation button{padding:5px 3px}
+}
+@supports not (backdrop-filter:blur(1px)){
+ .mast,.paper,dialog,#tools{--surface:#fffaf1e8}
+}

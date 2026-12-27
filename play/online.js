@@ -1,7 +1,20 @@
+import {ice} from './direct.js'
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const randomCode=(size=10)=>Array.from(crypto.getRandomValues(new Uint8Array(size)),n=>alphabet[n%32]).join('')
 export const validCode=s=>/^[A-HJ-NP-Z2-9]{10}$/.test(s)
 const options={serialization:'json',reliable:true}
+let loading
+function peerLibrary(){
+  if(window.Peer)return Promise.resolve()
+  if(!loading)loading=new Promise((resolve,reject)=>{
+    const script=document.createElement('script')
+    script.src=new URL('../assets/peerjs.min.js',import.meta.url).href
+    script.onload=resolve
+    script.onerror=()=>{loading=null;reject(Error('无法加载联机模块'))}
+    document.head.append(script)
+  })
+  return loading
+}
 export function connect({code,owner,ticket,seat,onStatus,onReceive,onJoin}){
   const name='zekungo-19-'+code
   let peer,channel,stopped=false,reconnect,timeout,failures=0,watch,latest
@@ -68,12 +81,16 @@ export function connect({code,owner,ticket,seat,onStatus,onReceive,onJoin}){
     c.on('close',lost)
     c.on('error',lost)
   }
-  function open(){
+  async function open(){
     if(stopped)return
     clear()
     onStatus('loading',failures?'正在重新连接…':'正在连接房间…')
-    if(!window.Peer){onStatus('failed','浏览器无法加载联机模块，可使用同屏对弈。');return}
+    try{await peerLibrary()}catch{if(!stopped)onStatus('failed','联机模块暂不可用，可切换到备用连接。');return}
+    if(stopped||peer)return
     const p=new window.Peer(owner?name:'zk-guest-'+randomCode(16),{debug:0})
+    // Keep PeerJS's bundled relays. Discovery should not depend on Google STUN.
+    const config=p.options.config
+    p.options.config={...config,iceServers:[{urls:ice},...config.iceServers.filter(s=>String(s.urls).startsWith('turn'))]}
     peer=p
     timeout=setTimeout(()=>retry('连接超时，请检查网络或房间码'),18000)
     p.on('open',()=>{

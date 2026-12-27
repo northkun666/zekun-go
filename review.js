@@ -1,4 +1,5 @@
 import {compute,cancelAI,levels} from './ai/client.js'
+import {collect} from './mistake-bank.js'
 import {start,label,index,nameOf,play} from './engine.js'
 import {$,icon,stone,read,save,btn,boardExtras,renderBoard,toast,clickStone} from './ui.js'
 const tutorial=[
@@ -14,7 +15,7 @@ const tutorial=[
  ['J3','白向右展开，让 F3 有同伴。检查白棋是否留给黑棋打入的空间。'],
  ['R6','黑加强右下角。下一处要点在角、边还是中腹？进入试下，摆出你的选择。']
 ]
-let record,seq,cursor,line
+let record,seq,cursor,line,saved
 
 let active=false,picks=[],rank=0,mode=0,withReply=false,progress='',failed=false,session=0
 const principles={2:'气与提子',3:'金角银边',5:'打吃与长气',7:'断点与连接',18:'急所与大场'}
@@ -29,9 +30,9 @@ async function analyse(){
  const token=++session
  failed=false
  progress='正在加载本机模型…'
- const memo=read('analysis',null),{date,moves,side}=record
+ const memo=read('analysis',null),{date,moves,side,startAt=0}=record
  if(active)report()
- if(!moves.some((v,i)=>v>=0&&i%2===side-1))progress=''
+ if(!moves.some((v,i)=>v>=0&&i>=startAt&&i%2===side-1))progress=''
  else if(memo?.date===date&&Array.isArray(memo.notes)){
    picks=memo.notes;progress=''
  }else{
@@ -45,7 +46,7 @@ async function analyse(){
          if(notes.length&&status&&!picks.length){picks=notes;report()}
        }
      }
-     const results=await compute({type:'review',moves,side},update)
+     const results=await compute({type:'review',moves,side,startAt},update)
      if(token!==session)return
      const old=picks[rank]?.ply
      picks=results
@@ -59,6 +60,7 @@ async function analyse(){
      if(token===session)cancelAI()
    }
  }
+ if(!failed&&picks.length)saved=collect(record,picks)
  if(active)report()
 }
 function report(){
@@ -81,7 +83,7 @@ function report(){
        ${principles[term]?'<a href="#atlas-'+term+'" class="atlas-link">看图解 · '+principles[term]+icon('arrow',15)+'</a>':''}
      </div>`
  }else if(!failed){
-   const played=seq.some((s,i)=>i&&s.turn!==record.side&&s.last>=0)
+   const played=seq.some((s,i)=>i>(record.startAt||0)&&s.turn!==record.side&&s.last>=0)
    content=`<div class="exercise diagnosis"><h3>${progress?'正在逐手比较':played?'没有发现明显失误':'还没有可分析的落子'}</h3>
    <p>${progress?'分别计算你当时的走法与模型建议的走法。可以先回看原谱，分析会继续。':played?'本局没有筛出改善明显的替代手。你可以在原谱里试试自己想过的其他走法。':'在下一局落子后，再来看看可以怎么改进。'}</p></div>`
  }
@@ -91,7 +93,8 @@ function report(){
  $('#panel').innerHTML=`<div class="eyebrow"><div class="lesson-tag"><span>AI 复盘</span>${title}</div></div>
    <div class="report-head"><h1>关键手回看</h1><p id="report-status" role="status">${status}</p></div>
    ${content}
-   <p class="fine">仅分析你的落子，最多列出 6 手。点数取自本机模型对两种走法的估算，可能有误差。</p>
+   ${note&&!progress&&!failed?saved?`<a class="drill-link" href="#drills-${record.date}-${note.ply}">${icon('puzzle')} 已存入 ${picks.length} 道错题 · 重练这手 ${icon('arrow',16)}</a>`:'<p class="fine">未能保存错题，请检查本机存储空间。</p>':'<a class="atlas-link" href="#drills">我的实战错题 →</a>'}
+   <p class="fine">仅分析你的落子，最多列出 6 手。点数为本机估算。</p>
    <div class="steps">${btn('original','逐手回看','reset','outline')}${failed?btn('retry-review','重试','','primary'):note?btn('try-it','从这手前试下','','primary'):'<a class="primary" href="./play/#ai">再来一局</a>'}</div>`
  if(note)$('#reason').textContent=note.reason
 }
@@ -123,6 +126,7 @@ function show(){
  <div class="exercise"><h3>${who}</h3><p>${line?'点击空点交替落子，比较不同选择。':!cursor?'黑先，想一想第一手要放在哪个角。':record?'看对手上一手的目的。回退一步，再试一个你当时考虑过的落点。':tutorial[cursor-1][1]}</p>
  <input type="range" id="seek" min="0" max="${n}" value="${cursor}" aria-label="回看第几手" ${line?'disabled':''}>
  <div class="row playback">${btn('backward','上一手','left','',!!line||!cursor)}<small>${cursor} / ${n}</small>${btn('forward','下一手','right','',!!line||cursor===n)}</div></div>
+ <div class="row small-links"><a href="#drills">我的实战错题 →</a><a href="#demo">355 手完整示范 →</a></div>
  <textarea maxlength="2000" id="notes" aria-label="棋局复盘笔记" placeholder="第几手想改？如果重来，你会怎么下？"></textarea>
  <div class="steps">${btn('branch',line?'返回原谱':'从这里试下','grid','outline')}${hasCoach()?btn('report','AI 复盘','','primary'):'<a href="#lesson" class="primary">回到课堂</a>'}</div>`
  const key=record?'review-'+record.date:'review-demo'
