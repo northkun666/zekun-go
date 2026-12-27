@@ -7,26 +7,75 @@ async function weightsFile(progress){
   const url=new URL('g170.bin',import.meta.url)
   let cache
   try{cache=await caches.open('zkgo-g170-f16-v1')}catch{}
-  let stored
-  try{stored=await cache?.match(url)}catch{}
-  const response=stored||await fetch(url)
-  if(!response.ok)throw Error('模型未能下载')
-  const total=5989006
-  if(!response.body)return response.arrayBuffer()
-  const bytes=new Uint8Array(total),reader=response.body.getReader()
-  let offset=0,last=0
-  while(true){
-    const {value,done}=await reader.read()
-    if(done)break
-    bytes.set(value,offset)
-    offset+=value.length
-    const percent=Math.floor(100*offset/total)
-    if(percent!==last)progress({loading:stored?'读取本机模型':'下载棋力模型',percent})
+  const total=5989006,stride=1000000,bytes=new Uint8Array(total)
+  const parts=Array.from({length:Math.ceil(total/stride)},(_,i)=>new URL('parts/g170-'+i+'.bin',url))
+  async function get(key,length){
+    try{
+      const stored=await cache?.match(key)
+      if(!stored)return null
+      const data=await stored.arrayBuffer()
+      if(data.byteLength===length)return new Uint8Array(data)
+      await cache.delete(key)
+    }catch{}
+    return null
+  }
+  const stored=await get(url,total)
+  if(stored){
+    progress({loading:'读取本机模型',percent:100})
+    return stored.buffer
+  }
+  let received=0,last=-1
+  function report(delta){
+    received+=delta
+    const percent=Math.floor(100*received/total)
+    if(percent!==last)progress({loading:'下载棋力模型',percent})
     last=percent
   }
-  if(offset!==total)throw Error('模型资源不完整')
-  if(!stored&&cache)cache.put(url,new Response(bytes)).catch(()=>{})
+  report(0)
+  async function load(key,offset,length){
+    const partial=await get(key,length)
+    if(partial){bytes.set(partial,offset);report(length);return}
+    let credited=0
+    for(let attempt=0;attempt<2;attempt++){
+      const controller=new AbortController()
+      let timer
+      const watch=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),30000)}
+      watch()
+      try{
+        const response=await fetch(key,{signal:controller.signal})
+        if(!response.ok)throw Error('模型分块下载失败')
+        const reader=response.body?.getReader()
+        let size=0
+        while(true){
+          const {value,done}=reader?await reader.read():{value:new Uint8Array(await response.arrayBuffer())}
+          if(done)break
+          watch()
+          if(size+value.length>length)throw Error('模型分块过大')
+          bytes.set(value,offset+size)
+          size+=value.length
+          if(size>credited){report(size-credited);credited=size}
+          if(!reader)break
+        }
+        if(size!==length)throw Error('模型分块不完整')
+        try{await cache?.put(key,new Response(bytes.slice(offset,offset+length)))}catch{}
+        return
+      }catch(err){
+        if(attempt)throw err
+      }finally{clearTimeout(timer)}
+    }
+  }
+  // A bounded queue keeps three downloads in flight. Completed parts survive
+  // interruption. Existing installations can still use their whole-file cache.
+  let next=0
+  async function lane(){
+    while(next<parts.length){
+      const i=next++,offset=i*stride
+      await load(parts[i],offset,Math.min(stride,total-offset))
+    }
+  }
+  await Promise.all([lane(),lane(),lane()])
   progress({loading:'初始化棋力模型'})
+  if(cache)cache.put(url,new Response(bytes)).then(()=>Promise.all(parts.map(p=>cache.delete(p)))).catch(()=>{})
   return bytes.buffer
 }
 export async function initNetwork(backend,progress=()=>{}){

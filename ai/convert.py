@@ -80,3 +80,8 @@ with (root / 'g170.bin').open('wb') as out:
         assert np.isfinite(fp16).all()
         out.write(fp16.tobytes())
 (root / 'g170.json').write_text(json.dumps({k:v.shape for k,v in arrays.items()},indent=1))
+parts = root / 'parts'
+parts.mkdir(exist_ok=True)
+data = (root / 'g170.bin').read_bytes()
+for i in range(0, len(data), 1000000):
+    (parts / f'g170-{i//1000000}.bin').write_bytes(data[i:i+1000000])

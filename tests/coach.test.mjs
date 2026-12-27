@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {replay} from '../play/session.js'
 import {start,play,index,label,count,group} from '../engine.js'
@@ -9,6 +10,10 @@ import {packet,unpack} from '../play/direct.js'
 const point=c=>index(19,c)
 const states=moves=>replay({moves,n:19,host:1})
 const full=states(modelGame)
+test('Six network chunks reproduce the original model exactly',()=>{
+ const files=Array.from({length:6},(_,i)=>readFileSync(new URL('../ai/parts/g170-'+i+'.bin',import.meta.url)))
+ assert.ok(Buffer.concat(files).equals(readFileSync(new URL('../ai/g170.bin',import.meta.url))))
+})
 test('Complete annotated game, terminal score and shared liberty demonstration',()=>{
  assert.equal(modelGame.length,355)
  assert.equal(full.at(-1).passes,2)

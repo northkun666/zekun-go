@@ -19,10 +19,12 @@ function embed(name){
  return id
 }
 const entry=embed('play/match.js')
-const css=['style.css','school.css','studio.css','glass.css'].map(text).join('\n')
+const textures=['kaya','mountains'].map(n=>'--texture-'+n+':url('+asset(n+'.webp','image/webp')+')')
+const css=':root{'+textures.join(';')+'}\n'+['style.css','school.css','studio.css','glass.css'].map(text).join('\n')
  .replace(/url\(assets\/([\w-]+\.(woff2|webp))\)/g,(_,name,ext)=>{
    if(name==='title.woff2')return 'local("Songti SC")'
-   return 'url('+asset(name,ext==='webp'?'image/webp':'font/woff2')+')'
+   if(ext==='webp')return 'var(--texture-'+name.split('.')[0]+')'
+   return 'url('+asset(name,'font/woff2')+')'
  })
 const html=text('play/index.html')
  .replace('<html lang="zh-CN">','<html lang="zh-CN" data-portable>')
