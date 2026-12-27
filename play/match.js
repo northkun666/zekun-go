@@ -481,7 +481,8 @@ function restore(){
   else {
     const from=/^FOLLOW-(\d{1,3})$/.exec(c)
     guided=c==='COACH'||!!from
-    offline=robot=guided||c==='AI'
+    robot=guided||c==='AI'
+    offline=robot||c==='LOCAL'
     level=read(guided?'coachLevel':'level',guided?3:0)
     if(!Number.isInteger(level)||!levels[level])level=guided?3:0
     if(from){

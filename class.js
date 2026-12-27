@@ -3,15 +3,19 @@ import {study} from './study.js'
 import {lines,playLine} from './lines.js'
 import {boards,stages} from './course.js'
 import {db,num,passQuiz,plan,persist,completed,quizHTML,answer,recap,mark,doneDay,mistakes} from './learning.js'
-const sections={4:()=>import('./review.js'),5:()=>import('./atlas.js'),6:()=>import('./drills.js'),7:()=>import('./demo.js')}
+const sections={4:()=>import('./review.js'),5:()=>import('./atlas.js'),6:()=>import('./drills.js'),7:()=>import('./demo.js'),8:()=>import('./welcome.js')}
 let section,epoch=0
 import {puzzles,topics,variant} from './puzzles.js'
 import {index,play,count,label,group,nameOf} from './engine.js'
-import {$,icon,stone,btn,renderBoard,modal,toast,close,header,bind,boardExtras,clickStone} from './ui.js'
+import {$,icon,stone,btn,renderBoard,modal,toast,close,header,bind,boardExtras,clickStone,read,save} from './ui.js'
 
 let mode,id,q,h,step,rotation,hint,wrong,error,done,auto,busy,pending,forget,inspect
 let phase,quiz,pick,trial,reference
 const panel=$('#panel')
+// Explicit lesson links and the separate match page always take priority.
+if(!location.hash&&!['guide-seen','month','progress','record','demo-step'].some(key=>read(key,null)!=null)){
+  history.replaceState(null,'','#guide')
+}
 async function enter(){
   const current=++epoch
   clearTimeout(pending);clearTimeout(forget);close();trial=null
@@ -23,23 +27,28 @@ async function enter(){
   const route=location.hash
   const term=/^#atlas(?:-(\d+))?$/.exec(route)
   const drills=/^#drills(?:-(\d+-\d+))?$/.exec(route)
-  mode=term?5:drills?6:({'#practice':1,'#plan':3,'#review':4,'#demo':7})[route]||0
-  $('main').hidden=mode===3||mode===5;$('#plan').hidden=!$('main').hidden
+  mode=term?5:drills?6:({'#practice':1,'#plan':3,'#review':4,'#demo':7,'#guide':8})[route]||0
+  $('main').hidden=[3,5,8].includes(mode);$('#plan').hidden=!$('main').hidden
   if($('#plan').hidden)$('#plan').replaceChildren()
-  $('#plan').setAttribute('aria-label',term?'棋理图解':'三十天学习计划')
+  $('#plan').setAttribute('aria-label',term?'棋理图解':mode===8?'新手指南':'三十天学习计划')
   document.body.classList.toggle('school',mode===0)
-  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室','棋理图解','实战错题','全局示范'][mode]
+  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室','棋理图解','实战错题','全局示范','新手指南'][mode]
   header(mode===6?1:mode===7?3:mode)
   document.body.dataset.page=mode
   window.scrollTo(0,0)
   if(sections[mode]){
-    const el=term?$('#plan'):panel
-    if(!term)$('#tools').replaceChildren()
+    const el=$('main').hidden?$('#plan'):panel
+    if(!$('main').hidden)$('#tools').replaceChildren()
     el.innerHTML='<p class="section-status" role="status">正在打开…</p>'
     try{
       const next=await sections[mode]()
       if(current!==epoch)return
       section=next
+      if(mode===8){
+        next.welcome(el)
+        save('guide-seen',true)
+        return
+      }
       if(term)return next.atlas(Number(term[1]))
       if(drills)return next.openDrills(drills[1])
       if(mode===7)return next.openDemo()
@@ -254,7 +263,7 @@ bind(move,a=>{
   if(mode===4)return section?.reviewAction(a)
   if(mode===6)return section?.drillAction(a)
   if(mode===7)return section?.demoAction(a)
-  if(mode===3||mode===5)return
+  if(mode===3||mode===5||mode===8)return
   if(a==='line'){
     clearTimeout(forget);resetTrial()
     reference={moves:playLine(id),at:0};referenceView()

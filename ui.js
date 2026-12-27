@@ -15,6 +15,8 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
   })
 }
 const icons={
+ guide:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4.6 2.5c-1.2.8-1.6 1.2-1.6 2.5m0 3h.01',
+ search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
  music:'M9 17V5l12-3v14M9 17a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M21 16a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M9 9l12-3',
  layers:'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
  book:'M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14',
@@ -163,12 +165,13 @@ function woodMenu(){
 }
 export function header(active){
   const duel=active===2,root=duel?'../':'./'
+  const guide=document.documentElement.hasAttribute('data-portable')?'':`<a href="${duel?'../':''}#guide" class="icon-btn guide-entry" aria-label="新手指南" title="新手指南" ${active===8?'aria-current="page"':''} ${duel?'target="_blank" rel="noopener"':''}>${icon('guide',20)}</a>`
   document.body.classList.toggle('duel',duel)
   $('header').innerHTML=`<div class="mast">
     <a class="logo" href="${root}" aria-label="泽坤围棋首页"><img src="${root}assets/mark.svg" width="44" height="44" alt="">泽坤<span>围棋</span></a>
     <nav>${duel?`<strong>${icon('users',21)} 十九路对弈厅</strong>${btn('help','对弈规则','info')}`:
       [['#plan','学习计划','list',3],['#lesson','互动课堂','book',0],['#atlas-1','棋理图解','layers',5],['#practice','专项练习','target',1],['#review','复盘室','reset',4]].map(([url,t,img,i])=>`<a href="${url}" ${i===active?'aria-current="page"':''}>${icon(img,18)}${t}</a>`).join('')}</nav>
-    <div class="prefs">${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换棋盘外观')}<b></b><a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
+    <div class="prefs">${guide}${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换棋盘外观')}<b></b><a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
   </div>`
   musicBadge()
   if(document.documentElement.hasAttribute('data-portable')){
@@ -182,6 +185,9 @@ let shown, moveHandler
 const board=$('#board')
 export function renderBoard(state,options={}) {
   shown=[state,options]
+  paintBoard(board,state,options)
+}
+export function paintBoard(board,state,options={}) {
   const {n,b,last,turn}=state
   const {target,dead=[],owners,canPlay=true,animate=false,wrong,preview=turn,inspect}=options
   const pad=n===9?8.7:n===13?6.6:5.2
@@ -193,7 +199,7 @@ export function renderBoard(state,options={}) {
   let svg='',cells=''
   for(let i=0;i<n;i++){
     svg+=`M${pos(i)},${pad}V${100-pad}M${pad},${pos(i)}H${100-pad}`
-    if(coords)cells+=`<span class="coord" style="top:${pad*.36}%;left:${pos(i)}%">${letters[i]}</span><span class="coord" style="left:${pad*.36}%;top:${pos(i)}%">${n-i}</span>`
+    if(options.coords??coords)cells+=`<span class="coord" style="top:${pad*.36}%;left:${pos(i)}%">${letters[i]}</span><span class="coord" style="left:${pad*.36}%;top:${pos(i)}%">${n-i}</span>`
   }
   for(let p=0;p<b.length;p++){
     const x=p%n,y=Math.floor(p/n),c=b[p]
