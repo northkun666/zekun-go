@@ -1,27 +1,45 @@
-import {chapters,lessons,setup} from './lessons.js'
+import {setup} from './lessons.js'
+import {study} from './study.js'
+import {lines,playLine} from './lines.js'
+import {boards,stages} from './course.js'
+import {db,num,passQuiz,plan,persist,completed,quizHTML,answer,recap,mark,doneDay,mistakes} from './learning.js'
+import {openReview,reviewMove,reviewAction} from './review.js'
 import {puzzles,topics,variant} from './puzzles.js'
 import {index,play,count,label,group,nameOf} from './engine.js'
-import {$,icon,stone,btn,renderBoard,modal,toast,close,header,read,save,bind,boardExtras,clickStone} from './ui.js'
+import {$,icon,stone,btn,renderBoard,modal,toast,close,header,bind,boardExtras,clickStone} from './ui.js'
 
-const memory=read('progress',{ids:[0,0],solved:[[],[]]})
-const total=[lessons.length,puzzles.length]
-const num=v=>String(v).padStart(2,'0')
 let mode,id,q,h,step,rotation,hint,wrong,error,done,auto,busy,pending,forget,inspect
-const solved=m=>memory.solved[m].length
+let phase,quiz,pick,trial,reference
+const panel=$('#panel')
 function enter(){
-  mode=Number(location.hash==='#practice')
-  document.title='泽坤围棋 · '+['互动课堂','棋力训练'][mode]
+  clearTimeout(pending);clearTimeout(forget);close();trial=null
+  document.body.classList.remove('full')
+  const route=location.hash
+  mode=({'#practice':1,'#plan':3,'#review':4})[route]||0
+  $('main').hidden=mode===3;$('#plan').hidden=mode!==3
+  document.body.classList.toggle('school',mode===0)
+  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室'][mode]
   header(mode)
-  load(memory.ids[mode]||0)
+  window.scrollTo(0,0)
+  if(mode===3)return plan()
+  if(mode===4)return openReview()
+  const target=/^#day-(\d+)$/.exec(route)
+  const day=target?Math.min(29,Math.max(0,+target[1]-1)):db.day
+  load(mode?db.practice:day)
 }
-function load(next,rot=0){
+function load(next,rot=0,tab=0){
   clearTimeout(pending);clearTimeout(forget);close()
-  id=next;rotation=rot
-  q=mode?variant(id,rotation):lessons[id]
+  id=next;rotation=rot;phase=mode?1:tab;trial=reference=null;quiz=0;pick=null
+  q=mode?variant(id,rotation):boards[id]
   h=setup(q);step=0
   wrong=error=inspect=null;hint=busy=done=auto=false
-  memory.ids[mode]=id;save('progress',memory)
+  db[mode?'practice':'day']=id;persist()
   render()
+}
+function go(i){
+  if(mode===1){load(i);return}
+  if(location.hash==='#day-'+(i+1))load(i)
+  else location.hash='day-'+(i+1)
 }
 function resetTrial(){
   clearTimeout(forget);wrong=null;error=null;inspect=null
@@ -29,11 +47,19 @@ function resetTrial(){
 const current=value=>Array.isArray(value)?value[Math.floor(step/2)]:value
 function draw(animate=false){
   const s=h.at(-1)
-  const target=!busy&&!done&&(hint||q.guide||auto)?index(q.n,q.line[step]):null
-  renderBoard(s,{animate,wrong,target:inspect?null:target,inspect,canPlay:!busy&&!done&&!auto,owners:done&&q.area?count(s).owners:null})
+  const target=phase<2&&!busy&&!done&&(hint||q.guide||auto)?index(q.n,q.line[step]):null
+  renderBoard(s,{animate,wrong,target:inspect?null:target,inspect,canPlay:phase<2&&!busy&&!done&&!auto,owners:done&&q.area?count(s).owners:null})
 }
 function move(p,byDemo=false){
-  if(done||busy||(auto&&!byDemo))return
+  if(mode===4)return reviewMove(p)
+  if(reference){toast('点击「接着试下」可从这一步另摆变化');return}
+  if(trial){
+    const state=play(trial,p)
+    if(state.error){toast(state.error);return}
+    trial.push(state);if(p>=0)clickStone(state.turn===1);trialView();return
+  }
+  if(done||busy||(auto&&!byDemo)||phase>1)return
+  if(!mode)phase=1
   const deselect=inspect?.points.has(p)
   resetTrial()
   if(!byDemo&&h.at(-1).b[p]){
@@ -56,9 +82,7 @@ function move(p,byDemo=false){
   clickStone();h.push(s);step++;hint=false
   if(step===q.line.length){
     done=true
-    if(!auto&&!memory.solved[mode].includes(id)){
-      memory.solved[mode].push(id);save('progress',memory)
-    }
+    if(!auto)mark(mode?db.puzzles:db.placed,id)
     render(true)
     return
   }
@@ -72,76 +96,165 @@ function move(p,byDemo=false){
 function demoStep(){move(index(q.n,q.line[step]),true)}
 function undo(){
   clearTimeout(pending);resetTrial()
-  if(step===0||auto){load(id,rotation);return}
+  if(step===0||auto){load(id,rotation,1);return}
   step=2*Math.floor((step-1)/2);h=h.slice(0,setup(q).length+step)
   busy=done=hint=false;render()
 }
-function render(animate=false){
-  draw(animate)
+
+function boardTools(){
+  $('#tools').innerHTML=`<div class="whose">${stone(busy?2:1)}${done?(auto?'演示结束':'已完成'):busy?'白棋应手':'黑棋落子'}</div>
+  <div class="row">${btn('undo','悔棋','undo','',step===0)}${btn('reset','重置','reset')}${btn('trial','试下','shuffle','',busy||auto&&!done)}<b></b>${boardExtras()}</div>`
+}
+function coaching(){
   const pos=Math.floor(step/2)+1, len=Math.ceil(q.line.length/2)
-  const end=id===total[mode]-1
-  const topic=mode?topics[Math.floor(id/3)]+'训练':chapters[Math.floor(id/5)]
-  const note=inspect?('这块'+inspect.color+'棋有 '+inspect.points.size+' 颗子，共 '+inspect.liberties.size+' 口气。青色圆点标出了它的气。'):done?q.win:busy?'白棋正在应手，请观察棋形变化。':error||(hint?current(q.hint):current(q.task))
+  const note=inspect?('这块'+inspect.color+'棋有 '+inspect.points.size+' 颗子，共 '+inspect.liberties.size+' 口气。青点是气，再点棋子取消。'):done?q.win:busy?'白棋正在应手，请观察棋形变化。':error||(hint?current(q.hint):current(q.task))
   const state=inspect?'观察棋形':done?(auto?'演示结束':'挑战成功'):busy?'白棋应手':error?'再想一想':hint?'落子提示':mode?'解题目标':'动手试一试'
-  const action=done&&auto?'自己试试':end?(mode?'查看成绩':'进入训练'):mode?'下一题':'下一课'
-  const previous=mode?'上一题':'上一课'
-  $('#tools').innerHTML=`<div class="whose">${stone(busy?2:1)}${done?(auto?'演示结束':'已完成'):busy?'白棋落子':'黑棋落子'}</div>
-    <div class="row">${btn('undo','悔棋','undo','',step===0)}${btn('reset','重置','reset')}<b></b>${boardExtras()}</div>`
-  $('#panel').innerHTML=`
-    <div class="eyebrow"><div class="lesson-tag"><span>${topic}</span><i></i>第 ${num(id+1)} ${mode?'题':'课'}</div>${btn('menu',mode?'题目列表':'课程目录','list','catalog')}</div>
-    <div class="intro"><h1>${q.title}</h1>
-    <p>${q.desc.replace(/「(.*?)」/g,'<strong>「$1」</strong>')}</p></div>
-    <div class="exercise ${error?'retry':done?'won':''}">
+  return `<div class="exercise ${error?'retry':done?'won':''}">
       <div class="row"><h3>${icon(done?'check':hint?'hint':'target',21)}${state}</h3>
       ${len>1?`<small>第 ${Math.min(pos,len)} / ${len} 步</small>`:mode?btn('rotate','转动棋形','shuffle','rotate'):''}</div>
       <p role="status">${note}</p>
       <div class="row helps">${done?btn('reset','再练一次','reset'):btn('hint',hint?'收起提示':'查看提示','hint','',auto||busy)}<i></i>${btn('demo',auto&&!done?'停止演示':'落子演示','demo')}</div>
-    </div>
-    <div class="bottom"><div class="progress-label"><span>${mode?'训练':'课程'}进度</span><span><em>${num(id+1)}</em> / ${total[mode]}</span></div>
-      <div class="track"><div style="width:${100*(id+1)/total[mode]}%"></div></div>
-      <div class="steps">${btn('prev',previous,'back','outline',id===0)}${btn('next',action+icon('arrow',19),'','primary')}</div>
     </div>`
 }
-function catalog(m=mode){
-  const data=m?puzzles:lessons, per=m?3:5
-  const completed=memory.solved[m]
-  modal(m?'训练题目':'课程目录',`<p class="summary">已独立完成 ${solved(m)} / ${total[m]} ${m?'题':'课'} · 可以自由选择${m?'题目':'课程'}</p>`+
-    (m?topics:chapters).map((title,g)=>`<div class="category"><h3>${num(g+1)}　${title}</h3>`+data.slice(g*per,(g+1)*per).map((l,j)=>{
-      const k=g*per+j,active=m===mode&&id===k
-      return btn('pick-'+m+'-'+k,`<span>${num(k+1)}</span> ${l.title}${completed.includes(k)?icon('check'):active?'<small>当前</small>':icon('right',15)}`,'','item'+(active?' chosen':''))
-    }).join('')+'</div>').join(''))
-  $('dialog .chosen')?.scrollIntoView({block:'nearest'})
+function render(animate=false){
+  draw(animate);boardTools()
+  const d=study[id]
+  const intro=`<div class="intro"><h1>${mode?q.title:d.title}</h1><p>${q.desc.replace(/「(.*?)」/g,'<strong>「$1」</strong>')}</p></div>`
+  const topic=mode?topics[Math.floor(id/3)]+'训练':d.stage.name+'篇'
+  const head=`<div class="eyebrow"><div class="lesson-tag"><span>${topic}</span><i></i>第 ${num(id+1)} ${mode?'题':'天'}${mode?'':' · '+d.minutes+' 分钟'}</div>${btn('menu',mode?'题目列表':'课程目录','list','catalog')}</div>`
+  if(mode){
+    panel.innerHTML=head+intro+coaching()+`<div class="bottom"><div class="progress-label"><span>已解题</span><span><em>${db.puzzles.length}</em> / ${puzzles.length}</span></div>
+      <div class="track"><div style="width:${100*db.puzzles.length/puzzles.length}%"></div></div>
+      <div class="steps">${btn('prev','上一题','back','outline',id===0)}${btn('next',(done&&auto?'自己试试':id===puzzles.length-1?'查看题目':'下一题')+icon('arrow'),'','primary')}</div></div>`
+    return
+  }
+  const tabs=`<div class="tabs study-tabs">${['棋理','落子','自测','复盘'].map((t,i)=>btn('tab-'+i,t,'',phase===i?'picked':'')).join('')}</div>`
+  const top=`<div class="unit"><h1>${d.title}</h1><span>${icon('book',16)} ${d.idea}</span></div>`
+  let content,caption
+  if(phase===0){
+    content=top+`<div class="principle"><p>${d.why}</p><p>${d.contrast}</p></div>`
+    caption='开始落子'
+  }else if(phase===1){
+    content=intro+coaching()
+    caption=done&&auto?'自己试试':done||db.placed.includes(id)?'进入自测':'查看提示'
+  }else if(phase===2){
+    content=quizHTML(id,quiz,pick)
+    caption=quiz===0?'下一题':'去复盘'
+  }else{
+    content=recap(id)
+    caption=doneDay(id)?(id<29?'下一天':'学习总结'):!db.placed.includes(id)?'补做例题':!passQuiz(id)?'完成自测':'完成打卡'
+  }
+  const back=phase===2&&quiz===1?'上一题':phase?'上一步':'前一天'
+  const see=phase<2?btn('line','推演 · '+lines[id][0]+icon('right',15),'demo','study-line',busy||auto&&!done):''
+  panel.innerHTML=head+tabs+content+see+`<div class="steps">${btn('prev',back,'back','outline',!phase&&!id)}${btn('next',caption+icon('arrow'),'','primary',busy||auto&&!done||phase===2&&!db.correct.includes(id*2+quiz))}</div>`
+  if(phase===3){
+    $('#notes').value=db.notes[id]||''
+    $('#notes').oninput=e=>{db.notes[id]=e.target.value;persist()}
+  }
 }
-function progress(){
-  modal('学习进度',`<p class="summary">进度保存在当前浏览器中。独立答对最后一步后记为完成，观看演示不会计入。</p>`+
-   ['互动课堂','棋力训练'].map((t,m)=>`<button class="progress-link" data-act="catalog-${m}"><span>${t}</span><em>${solved(m)} / ${total[m]}</em>${icon('right')}<span class="track"><span style="width:${100*solved(m)/total[m]}%"></span></span></button>`).join('')+
-   '<a class="primary" href="./play/">去双人对弈 '+icon('arrow')+'</a>')
+function referenceView(){
+  const {moves,at}=reference
+  const row=moves[at],s=row.s
+  renderBoard(s,{animate:s.last>=0,canPlay:false})
+  $('#tools').innerHTML=`<div class="whose">${stone(3-s.turn)}${nameOf(3-s.turn)}棋 · ${s.last===-1?'停一手':row.coord}</div><div class="row">${btn('line-end','回到课堂','back')}${boardExtras()}</div>`
+  panel.innerHTML=`<div class="lesson-tag"><span>参考变化</span>第 ${num(id+1)} 天</div>
+  <div class="intro"><h1>${lines[id][0]}</h1><p>${study[id].goal}</p></div>
+  <div class="exercise"><h3>第 ${at+1} 手　${nameOf(3-s.turn)}棋${s.last===-1?'停一手':' · '+row.coord}</h3>
+  <p role="status">${row.comment}</p><div class="row playback">${btn('line-prev','上一手','left','',!at)}<small>${at+1} / ${moves.length}</small>${btn('line-next','下一手','right','',at===moves.length-1)}</div></div>
+  <div class="steps">${btn('branch','接着试下','shuffle','outline')}${btn('line-end','回到课堂','back','primary')}</div>`
+}
+function trialView(){
+  const s=trial.at(-1),moves=trial.length-setup(q).length
+  renderBoard(s,{animate:moves>0})
+  $('#tools').innerHTML=`<span class="whose">${stone(s.turn)}${nameOf(s.turn)}棋落子</span><div class="row">${btn('trial-undo','撤回','undo','',!moves)}${btn('trial-reset','重置','reset')}${boardExtras()}</div>`
+  panel.innerHTML=`<div class="lesson-tag"><span>自由试下</span><i></i>${moves} 手</div>
+    <div class="intro"><h1>${mode?q.title:study[id].title}</h1><p>${mode?q.task instanceof Array?q.task[0]:q.task:study[id].work}</p></div>
+    <div class="exercise"><h3>黑提 ${s.caps[1]} 子　白提 ${s.caps[2]} 子</h3><p>交替为双方落子，可停一手或撤回。试下不计成绩，退出后恢复原进度。</p><div class="row helps">${btn('trial-pass','停一手','right')}</div></div>
+    ${btn('trial-end','退出试下','back','primary')}`
+}
+function catalog(){
+ const data=mode?puzzles:study,per=mode?3:10
+ modal(mode?'训练题目':'课程目录',`<p class="summary">${mode?'已完成 '+db.puzzles.length+' / 12 题':'已打卡 '+completed()+' / 30 天　<a href="#plan">查看完整计划 →</a>'}</p>`+
+ (mode?topics:stages.map(g=>g.name+' · '+g.title)).map((name,g)=>`<div class="category"><h3>${name}</h3>`+data.slice(g*per,g*per+per).map((item,j)=>{
+   const k=g*per+j
+   return btn('pick-'+k,`<span>${num(k+1)}</span> ${item.title}${(mode?db.puzzles.includes(k):doneDay(k))?icon('check'):k===id?'<small>当前</small>':icon('right',15)}`,'','item'+(k===id?' chosen':''))
+ }).join('')+'</div>').join(''))
+ $('dialog .chosen')?.scrollIntoView({block:'nearest'})
+}
+function switchTab(p){
+  if(busy||auto&&!done){load(id,0,p);return}
+  phase=p;quiz=0;pick=null;resetTrial();render()
+}
+function next(){
+  if(mode){
+    if(done&&auto)load(id,rotation)
+    else if(id===puzzles.length-1)catalog()
+    else go(id+1)
+  }else if(phase===0)switchTab(1)
+  else if(phase===1){
+    if(done&&auto)load(id,0,1)
+    else if(done||db.placed.includes(id))switchTab(2)
+    else{resetTrial();hint=true;render()}
+  }else if(phase===2){
+    if(quiz===0){quiz=1;pick=null;render()}
+    else switchTab(3)
+  }else if(doneDay(id)){
+    if(id<29)go(id+1)
+    else location.hash='plan'
+  }else if(!db.placed.includes(id))load(id,0,1)
+  else if(!passQuiz(id))switchTab(2)
+  else{
+    const date=new Date()
+    db.finished[id]=[date.getFullYear(),date.getMonth()+1,date.getDate()].join('-')
+    mark(db.reviewed,id);render()
+    toast('第 '+(id+1)+' 天已完成，累计 '+completed()+' / 30 天')
+  }
 }
 bind(move,a=>{
+  if(a==='mistakes')return mistakes()
+  if(a.startsWith('retryQuiz-')){
+    const k=+a.split('-')[1]
+    db.day=Math.floor(k/2);persist()
+    history.replaceState(null,'','#day-'+(db.day+1));enter()
+    phase=2;quiz=k%2;render();return
+  }
+  if(mode===4)return reviewAction(a)
+  if(mode===3)return
+  if(a==='line'){
+    clearTimeout(forget);resetTrial()
+    reference={moves:playLine(id),at:0};referenceView()
+  }
+  if(a==='line-prev'){reference.at--;referenceView()}
+  if(a==='line-next'){reference.at++;referenceView()}
+  if(a==='line-end'){reference=null;render()}
+  if(a==='branch'){
+    trial=setup(q).concat(reference.moves.slice(0,reference.at+1).map(m=>m.s))
+    reference=null;trialView()
+  }
+  if(a.startsWith('tab-'))switchTab(+a.at(-1))
+  if(a.startsWith('answer-')){pick=+a.at(-1);answer(id,quiz,pick);render()}
+  if(a==='trial'){clearTimeout(forget);resetTrial();trial=setup(q);trialView()}
+  if(a==='trial-pass')move(-1)
+  if(a==='trial-undo'){trial.pop();trialView()}
+  if(a==='trial-reset'){trial=setup(q);trialView()}
+  if(a==='trial-end'){trial=null;render()}
   if(a==='menu')catalog()
-  if(a==='progress')progress()
   if(a==='hint'){resetTrial();hint=!hint;render()}
   if(a==='demo'){
     const cancel=auto&&!done
-    load(id,rotation)
+    load(id,rotation,1)
     if(!cancel){auto=true;render();pending=setTimeout(demoStep,840)}
   }
-  if(a==='reset')load(id,rotation)
+  if(a==='reset')load(id,rotation,1)
   if(a==='rotate')load(id,(rotation+1)%4)
-  if(a==='undo')undo()
-  if(a==='prev'&&id>0)load(id-1)
-  if(a==='next'){
-    if(done&&auto)load(id,rotation)
-    else if(id<total[mode]-1)load(id+1)
-    else if(!mode)location.hash='practice'
-    else progress()
+  if(a==='undo'){phase=1;undo()}
+  if(a==='prev'){
+    if(mode||!phase)go(id-1)
+    else if(phase===2&&quiz===1){quiz=0;pick=null;render()}
+    else switchTab(phase-1)
   }
-  if(a.startsWith('catalog-'))catalog(Number(a.at(-1)))
-  if(a.startsWith('pick-')){
-    const [,m,k]=a.split('-').map(Number)
-    if(m!==mode){memory.ids[m]=k;location.hash=m?'practice':''}
-    else load(k)
-  }
+  if(a==='next')next()
+  if(a.startsWith('pick-'))go(+a.slice(5))
 })
 window.addEventListener('hashchange',enter)
 enter()

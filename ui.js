@@ -10,6 +10,8 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
   })
 }
 const icons={
+ music:'M9 17V5l12-3v14M9 17a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M21 16a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M9 9l12-3',
+ layers:'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5',
  book:'M12 6c-3-2-6-2.5-10-1v14c4-1.5 7-1 10 1 3-2 6-2.5 10-1V5c-4-1.5-7-1-10 1v14',
  grid:'M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16',
  puzzle:'M3 8 8 3l5 5-5 5zM12 16l4-4 5 5-4 4zM3 16l2-2m4 4-2 2M16 3l5 5-4 4',
@@ -74,13 +76,51 @@ export function modal(title,content){
   dialog.scrollTop=0
 }
 dialog.addEventListener('click',e=>{if(e.target===dialog)close()})
+const player=new Audio()
+const tracks=['','lake','rain'], names=['关闭音乐','湖上清弦','雨夜琴声']
+let track=read('track',0),volume=read('volume',45)
+player.loop=true
+player.volume=volume/100
+document.body.dataset.wood=read('wood',0)
+function musicBadge(){
+  document.querySelector('[data-act=music]')?.classList.toggle('playing',!player.paused)
+}
+player.onplaying=player.onpause=musicBadge
+function chooseTrack(i){
+  track=i;save('track',i);player.pause()
+  if(!i)return
+  player.src=new URL('./assets/'+tracks[i]+'.mp3',import.meta.url).href
+  player.play().catch(e=>{
+    if(e.name!=='AbortError')toast('音乐未能播放，请重新选择曲目')
+  })
+}
+// Resume a remembered selection only after a real gesture.
+document.addEventListener('click',e=>{
+  if(track&&!e.target.closest('[data-act^="track-"]'))chooseTrack(track)
+},{once:true,capture:true})
+function musicMenu(){
+  modal('背景音乐',`<div class="sound-list">${names.map((n,i)=>btn('track-'+i,n+(i===track?icon('check'):''),i?'music':'mute','item '+(i===track?'chosen':''))).join('')}</div>
+  <label class="volume">音乐音量<input id="volume" type="range" min="0" max="100" value="${volume}"><output>${volume}%</output></label>
+  <div class="sound-toggle">落子音效${btn('sound',sound?'已开启':'已关闭',sound?'sound':'mute','outline')}</div>`)
+  $('#volume').oninput=e=>{
+    volume=+e.target.value;player.volume=volume/100;save('volume',volume)
+    $('dialog output').textContent=volume+'%'
+  }
+}
+function woodMenu(){
+  modal('棋盘外观',`<p class="summary">只改变本机的棋盘外观，棋局和落子保持不变。</p>
+    <div class="skins">${['金榧','胡桃','青瓷','月白'].map((name,i)=>btn('skin-'+i,`<span data-wood="${i}" class="sample"></span>${name}${document.body.dataset.wood==i?icon('check'):''}`,'','skin')).join('')}</div>`)
+}
 export function header(active){
-  const root=active===2?'../':'./'
+  const duel=active===2,root=duel?'../':'./'
+  document.body.classList.toggle('duel',duel)
   $('header').innerHTML=`<div class="mast">
     <a class="logo" href="${root}" aria-label="泽坤围棋首页"><img src="${root}assets/mark.svg" width="44" height="44" alt="">泽坤<span>围棋</span></a>
-    <nav>${['互动课堂','棋力训练','双人对弈'].map((t,i)=>`<a href="${root+['','#practice','play/'][i]}" ${i===active?'aria-current="page"':''}>${icon(['book','grid','users'][i],20)}${t}</a>`).join('')}</nav>
-    <div class="prefs">${tool('sound',sound?'sound':'mute',sound?'关闭音效':'开启音效')}<b></b>${active===2?btn('help','对弈规则','info'):btn('progress','学习进度','chart')}</div>
+    <nav>${duel?`<strong>${icon('users',21)} 双人对弈厅</strong>${btn('help','对弈规则','info')}`:
+      [['#plan','学习计划','list',3],['#lesson','互动课堂','book',0],['#practice','专项练习','target',1],['#review','复盘室','reset',4]].map(([url,t,img,i])=>`<a href="${url}" ${i===active?'aria-current="page"':''}>${icon(img,18)}${t}</a>`).join('')}</nav>
+    <div class="prefs">${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换棋盘外观')}<b></b><a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'双人对弈'}</a></div>
   </div>`
+  musicBadge()
 }
 
 let shown, moveHandler
@@ -133,9 +173,13 @@ export function bind(move,action) {
     const el=e.target.closest('[data-act]')
     if(!el)return
     const a=el.dataset.act
-    if(a==='sound'){
-      sound=!sound;save('sound',sound);el.outerHTML=tool('sound',sound?'sound':'mute',sound?'关闭音效':'开启音效')
-      if(sound)clickStone();toast(sound?'落子音效已开启':'落子音效已关闭')
+    if(a==='music')musicMenu()
+    else if(a==='wood')woodMenu()
+    else if(a.startsWith('track-')){chooseTrack(+a.at(-1));musicMenu()}
+    else if(a.startsWith('skin-')){document.body.dataset.wood=a.at(-1);save('wood',a.at(-1));woodMenu()}
+    else if(a==='sound'){
+      sound=!sound;save('sound',sound);musicMenu()
+      if(sound)clickStone()
     }else if(a==='close')close()
     else if(a==='coords'){coords=!coords;save('coords',coords);renderBoard(...shown)}
     else if(a==='full')full()

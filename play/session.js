@@ -1,10 +1,11 @@
 import {start,play,count,group,nameOf} from '../engine.js'
 
-export function fresh(n,host=1){
+export function fresh(n=19,host=1){
+  if(n!==19)throw Error('仅支持十九路对局')
   return {n,host,moves:[],rev:0,dead:[],confirm:0,request:0,result:'',final:false,scoring:false}
 }
 export function replay(g){
-  if(![9,13,19].includes(g.n)||![1,2].includes(g.host)||!Array.isArray(g.moves))throw Error('无效对局')
+  if(g.n!==19||![1,2].includes(g.host)||!Array.isArray(g.moves))throw Error('无效对局')
   const h=[start(g.n)]
   for(const p of g.moves){
     const state=play(h,p)

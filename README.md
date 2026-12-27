@@ -1,27 +1,44 @@
 # 泽坤围棋
 
-[互动课堂](https://northkun666.github.io/zekun-go/) · [棋力训练](https://northkun666.github.io/zekun-go/#practice) · [双人对弈](https://northkun666.github.io/zekun-go/play/)
+[学习计划](https://northkun666.github.io/zekun-go/#plan) · [互动课堂](https://northkun666.github.io/zekun-go/) · [专项练习](https://northkun666.github.io/zekun-go/#practice) · [复盘室](https://northkun666.github.io/zekun-go/#review) · [双人对弈](https://northkun666.github.io/zekun-go/play/)
 
-## 从第一手开始
+## 三十天的学习计划
 
-点击课堂或训练里的棋子，青色圆点会标出这块棋的气。试着填掉中央白子的最后一口气。需要帮助时可以查看提示或播放演示。演示不计入学习进度，完成记录保存在当前浏览器。
+用一个月练到能下完一盘十九路并复盘。每天约 20–30 分钟，十天一次阶段任务，实战日预留更长时间。打卡不会锁住后面的课程，可以按照自己的进度调整。
 
-20 节互动课分为围棋入门、实战基础、死活与手筋、布局与官子。12 道训练题可复习提子、救棋、手筋与死活。题目按指定教学变化判断答案，不评价其他实战变化的优劣。
+| 阶段 | 主要内容 | 检验 |
+| --- | --- | --- |
+| 第 1–10 天 · 入门 | 坐标、气、提子、打劫、两眼、数子 | 独立处理停手、死子和终局 |
+| 第 11–20 天 · 进阶 | 死活、双打吃、倒扑、征子、对杀、枷、布局 | 算清基本变化，认出急所与大场 |
+| 第 21–30 天 · 高级 | 地与势、定式、攻防、先手、弃子、劫争、官子 | 下一盘十九路，复盘三个选择 |
+
+每课按棋理、落子、自测、复盘四步展开。30 条参考变化有逐手解说，可以中途接着试下。点选课堂的棋子会显示整块棋的气。例题按指定变化判定，其他合法手段可在自由试下中探索。演示不计成绩。
+
+60 道自测答错后会进入学习计划的错题回练。亲手完成例题、答对两道自测并自行确认复盘任务后可打卡。12 道专项题另行练习。记录和笔记只保存在当前浏览器，清除网站数据将丢失这些记录。
 
 ## 与朋友下棋
 
-选择 9、13 或 19 路棋盘，创建房间，复制邀请链接给好友。也可共用设备同屏对弈。在线模式通过 [PeerJS Cloud](https://peerjs.com/server/cloud) 的免费信令建立 WebRTC 数据通道。无须注册、绑定支付方式或配置云数据库。房间号放在 URL 片段中。
+在线和同屏都使用 19 × 19 棋盘。创建房间，复制邀请链接给好友。也可共用设备同屏对弈。在线模式通过 [PeerJS Cloud](https://peerjs.com/server/cloud) 的免费信令建立 WebRTC 数据通道。无须注册、绑定支付方式或配置云数据库。房间号放在 URL 片段中。
 
 - 双方要保持在线。房主浏览器负责校验操作并同步棋谱。刷新原标签页可以尝试重连，离开房间会清除本页的对局缓存。
 - 直连可能让对手获知网络地址。请只与信任的人分享链接。受限网络或公共信令不可用时可能无法建立连接，仍可同屏下棋。
-- 黑先白后，禁止自杀和重复全局棋形。白贴 7.5 点，面积计分。双方连续停一手后共同标记死子并确认得分。有争议可以继续对局。棋谱可下载为 SGF 文件。
+- 黑先白后，禁止自杀和重复全局棋形。白贴 7.5 点，面积计分。双方连续停一手后共同标记死子并确认得分。有争议可以继续对局。棋谱可下载为 SGF 文件。结束后可在复盘室逐手回看最近一局，另摆变化。
+
+## 棋盘与配乐
+
+页首的图层按钮可切换金榧、胡桃、青瓷和月白。音符按钮可选择两首原创配乐《湖上清弦》《雨夜琴声》，调节音量和独立开关落子音效。配乐默认关闭，已启用时会在首次点击后恢复。选择外观只影响本机。
+
+## 棋理与规则参考
+
+- [国际围棋联盟的围棋介绍](https://intergofed.org/about-go/)介绍十九路棋盘。各赛事的贴目和规则可能不同，例如[第 46 届世界业余围棋锦标赛公告](https://intergofed.org/46th-world-amateur-go-championship-to-be-held-in-mungyeong-korea/)列明 6.5 点。本站对弈使用上述面积计分约定。
+- 《围棋十诀》原文见[《燕闲四适》卷五](https://www.shidianguji.com/book/SDZJ0740/chapter/1leoj86m9u0q0)。课程把十诀分别放入征子、形势判断、攻防与弃子等练习中。
 
 ## 本地开发
 
-静态站点，无需打包。用本地 HTTP 服务打开根目录，例如运行 `python -m http.server 8000 --bind 127.0.0.1` 后访问 `http://127.0.0.1:8000/`。在 Node.js 24 下运行 `node --test tests/go.test.mjs` 检查棋规、题解和对局状态。
+静态站点，无需打包。用本地 HTTP 服务打开根目录，例如运行 `python -m http.server 8000 --bind 127.0.0.1` 后访问 `http://127.0.0.1:8000/`。在 Node.js 24 下运行 `node --test tests/*.test.mjs` 检查棋规、题解和对局状态。
 
 GitHub Pages 使用公开仓库 main 分支根目录。没有付费服务或自定义工作流。
 
 ## 素材
 
-山水和棋盘木纹为本项目生成。图标、棋盘与棋子由 SVG 和 CSS 绘制，落子音效由 Web Audio 合成。网页内置 [PeerJS 1.5.5](assets/PeerJS-LICENSE.txt)，标题使用 [Noto Serif SC](assets/NotoSerifSC-OFL.txt) 和 [Ma Shan Zheng](assets/MaShanZheng-OFL.txt) 的子集。
+山水和棋盘木纹为本项目生成。两首器乐配乐由 Sound 为本站生成，剪辑后压缩为 MP3。图标、棋盘与棋子由 SVG 和 CSS 绘制，落子音效由 Web Audio 合成。网页内置 [PeerJS 1.5.5](assets/PeerJS-LICENSE.txt)，标题使用 [Noto Serif SC](assets/NotoSerifSC-OFL.txt) 和 [Ma Shan Zheng](assets/MaShanZheng-OFL.txt) 的子集。

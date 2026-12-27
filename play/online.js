@@ -3,7 +3,7 @@ export const randomCode=(size=10)=>Array.from(crypto.getRandomValues(new Uint8Ar
 export const validCode=s=>/^[A-HJ-NP-Z2-9]{10}$/.test(s)
 const options={serialization:'json',reliable:true}
 export function connect({code,owner,ticket,seat,onStatus,onReceive,onJoin}){
-  const name='zekungo-v1-'+code
+  const name='zekungo-19-'+code
   let peer,channel,stopped=false,reconnect,timeout,failures=0,watch,latest
   function send(msg){
     if(!channel?.open)return false

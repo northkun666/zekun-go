@@ -3,8 +3,8 @@ import {$,icon,stone,btn,tool,renderBoard,modal,toast,close,header,read,save,bin
 import {fresh,replay,apply} from './session.js'
 import {connect,randomCode,validCode} from './online.js'
 
-const sizes=[9,13,19],panel=$('#panel')
-let size=9,color=1,offline=false,code,game,historyList,link,status,message,seat,owner,awaiting=false,syncTimer
+const size=19,panel=$('#panel')
+let color=1,offline=false,code,game,historyList,link,status,message,seat,owner,awaiting=false,syncTimer
 const localKey=c=>'zkgo.room.'+c
 function getCache(c){
   try{return JSON.parse(sessionStorage.getItem(localKey(c)))}catch{return null}
@@ -21,12 +21,11 @@ function choices(pref,items,chosen){
 }
 function lobby(){
   $('main').classList.add('lobby')
-  const bases=[['C7 F6 G3 C3 D4','G7 E7 F3 C5 E3'],['D10 J9 K4 D4 F3','K10 G10 H4 C6 E6'],['D16 Q4 C6 F4 Q10','D4 Q16 F3 H3 N17']]
-  renderBoard(start(size,...bases[sizes.indexOf(size)]),{canPlay:false})
+  renderBoard(start(size,'D16 Q4 C6 F4 Q10 K16 Q14 P17 D10 C15','D4 Q16 F3 H3 N17 O16 R14 E17 D17 P16'),{canPlay:false})
   $('#tools').innerHTML=`<span class="whose">${stone(1)} ${size} 路 · 开局示例</span><div class="row">${boardExtras()}</div>`
   panel.innerHTML=`<h1>双人对弈</h1>
     <div class="tabs">${btn('online','在线对弈','wifi',offline?'':'picked')}${btn('local','同屏对弈','users',offline?'picked':'')}</div>
-    <div class="field"><h3>棋盘大小</h3>${choices('size',sizes.map(n=>[n,n+' 路']),size)}</div>
+    <div class="rules">${icon('grid')} 19 × 19 路　·　面积计分　·　白贴 7.5 点</div>
     ${offline?'<div class="exercise"><h3>共用一块棋盘</h3><p>黑先白后，两人轮流落子。双方依次停一手后，标记死子并确认计分。</p><small>面积计分 · 白贴 7.5 点 · 不限时</small></div>':`
     <div class="field"><h3>我方执子</h3>${choices('color',[[1,stone(1)+'黑棋'],[2,stone(2)+'白棋'],[0,'随机']],color)}</div>`}
     ${btn('start',offline?'开始对弈':'创建房间','arrow','primary')}
@@ -57,6 +56,7 @@ function display(animate=false){
   const s=historyList.at(-1)
   const me=myColor(),scoring=game.scoring,end=game.result,marking=scoring||game.final
   const result=marking?count(s,game.dead):null
+  if(end&&game.moves.length)save('record',{n:size,moves:game.moves,date:Date.now()})
   const myTurn=me===s.turn,enabled=connected()&&!awaiting&&!end
   const live=enabled&&!game.request&&(myTurn||scoring)
   const last=s.last==null?'未落子':s.last<0?'停一手':label(s.n,s.last)
@@ -84,6 +84,7 @@ function display(animate=false){
       <p>已提 ${s.caps[c]} 子${c===2?' · 贴 7.5 点':''}</p></div>
       ${result?'<em>'+result.scores[c]+' 点</em>':!end&&s.turn===c?'<em>行棋中</em>':''}</div>`).join('')}</div>
     <div class="steps">${controls}</div>
+    ${end&&game.moves.length?'<a href="../#review" class="review-link">在复盘室逐手回看 '+icon('arrow')+'</a>':''}
     ${!end?`<div class="row ends">${btn('leave','离开房间','back')}${btn('resign','认输','flag','',!enabled)}</div>`:''}`
 }
 function sync(error){
@@ -105,6 +106,9 @@ function receive(m){
     if(!err)finishUpdate(len)
   }else if(!owner&&m.type==='sync'){
     const incoming=m.game
+    if(incoming&&incoming.n!==size){
+      link.stop();status='failed';message='仅支持十九路对局，请双方刷新网页后重新建房。';display();return
+    }
     if(!incoming||!Number.isSafeInteger(incoming.rev)||!Array.isArray(incoming.moves)||incoming.moves.length>5000)return
     // Rebuild from a legal sequence. Only show locally computed score text.
     try{
@@ -185,10 +189,9 @@ header(2)
 bind(move,a=>{
   if(a==='help')modal('对弈规则',`<p><strong>落子</strong>　黑先白后，交替在空交叉点上落子。无气的棋子会被提走。禁止自杀和重现之前的全盘棋形。</p><br>
   <p><strong>终局</strong>　双方连续停一手，点选死子后确认。若对死活有分歧，点击继续对局，下到双方认可。</p><br>
-  <p><strong>计分</strong>　活子和仅由己方围住的空点各计 1 点，公气不计。所有尺寸均为白贴 7.5 点。提子不另加分。</p><br>
+  <p><strong>计分</strong>　十九路面积计分。活子和仅由己方围住的空点各计 1 点，剩余公气不分给双方。白贴 7.5 点，提子不另加分。</p><br>
   <p><strong>联机</strong>　由房主浏览器保存本局并校验落子，需要双方在线。直连可能使对方获知网络地址，请只与信任的朋友对弈。中断后请在原标签页重连。</p>`)
   if(a==='local'||a==='online'){offline=a==='local';lobby()}
-  if(a.startsWith('size')){size=Number(a.slice(4));lobby()}
   if(a.startsWith('color')){color=Number(a.slice(5));lobby()}
   if(a==='start'){
     if(offline){game=fresh(size);historyList=replay(game);display()}
@@ -210,7 +213,7 @@ bind(move,a=>{
 })
 function restore(){
   const c=location.hash.slice(1).toUpperCase()
-  if(validCode(c)){const cached=getCache(c);join(c,cached?.owner??false,cached)}
+  if(validCode(c)){const cached=getCache(c);if(cached?.game?.n&&cached.game.n!==size){leave();return}join(c,cached?.owner??false,cached)}
   else lobby()
 }
 window.addEventListener('pagehide',()=>link?.stop())
