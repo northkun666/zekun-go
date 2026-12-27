@@ -3,7 +3,8 @@ import {study} from './study.js'
 import {lines,playLine} from './lines.js'
 import {boards,stages} from './course.js'
 import {db,num,passQuiz,plan,persist,completed,quizHTML,answer,recap,mark,doneDay,mistakes} from './learning.js'
-import {openReview,reviewMove,reviewAction} from './review.js'
+import {atlas} from './atlas.js'
+import {openReview,closeReview,reviewMove,reviewAction} from './review.js'
 import {puzzles,topics,variant} from './puzzles.js'
 import {index,play,count,label,group,nameOf} from './engine.js'
 import {$,icon,stone,btn,renderBoard,modal,toast,close,header,bind,boardExtras,clickStone} from './ui.js'
@@ -14,13 +15,17 @@ const panel=$('#panel')
 function enter(){
   clearTimeout(pending);clearTimeout(forget);close();trial=null
   document.body.classList.remove('full')
+  if(mode===4)closeReview()
   const route=location.hash
-  mode=({'#practice':1,'#plan':3,'#review':4})[route]||0
-  $('main').hidden=mode===3;$('#plan').hidden=mode!==3
+  const term=/^#atlas(?:-(\d+))?$/.exec(route)
+  mode=term?5:({'#practice':1,'#plan':3,'#review':4})[route]||0
+  $('main').hidden=mode===3||mode===5;$('#plan').hidden=!$('main').hidden
+  $('#plan').setAttribute('aria-label',term?'棋理图解':'三十天学习计划')
   document.body.classList.toggle('school',mode===0)
-  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室'][mode]
+  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室','棋理图解'][mode]
   header(mode)
   window.scrollTo(0,0)
+  if(term)return atlas(Number(term[1]))
   if(mode===3)return plan()
   if(mode===4)return openReview()
   const target=/^#day-(\d+)$/.exec(route)
@@ -129,7 +134,7 @@ function render(animate=false){
     return
   }
   const tabs=`<div class="tabs study-tabs">${['棋理','落子','自测','复盘'].map((t,i)=>btn('tab-'+i,t,'',phase===i?'picked':'')).join('')}</div>`
-  const top=`<div class="unit"><h1>${d.title}</h1><span>${icon('book',16)} ${d.idea}</span></div>`
+  const top=`<div class="unit"><h1>${d.title}</h1><span>${icon('book',16)} ${d.idea}<a class="atlas-link" href="#atlas-${id+1}">看图解 ${icon('arrow',15)}</a></span></div>`
   let content,caption
   if(phase===0){
     content=top+`<div class="principle"><p>${d.why}</p><p>${d.contrast}</p></div>`
@@ -219,7 +224,7 @@ bind(move,a=>{
     phase=2;quiz=k%2;render();return
   }
   if(mode===4)return reviewAction(a)
-  if(mode===3)return
+  if(mode===3||mode===5)return
   if(a==='line'){
     clearTimeout(forget);resetTrial()
     reference={moves:playLine(id),at:0};referenceView()

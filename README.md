@@ -1,6 +1,6 @@
 # 泽坤围棋
 
-[学习计划](https://northkun666.github.io/zekun-go/#plan) · [互动课堂](https://northkun666.github.io/zekun-go/) · [专项练习](https://northkun666.github.io/zekun-go/#practice) · [复盘室](https://northkun666.github.io/zekun-go/#review) · [双人对弈](https://northkun666.github.io/zekun-go/play/)
+[学习计划](https://northkun666.github.io/zekun-go/#plan) · [互动课堂](https://northkun666.github.io/zekun-go/) · [棋理图解](https://northkun666.github.io/zekun-go/#atlas-1) · [专项练习](https://northkun666.github.io/zekun-go/#practice) · [复盘室](https://northkun666.github.io/zekun-go/#review) · [人机对弈](https://northkun666.github.io/zekun-go/play/#ai) · [双人对弈](https://northkun666.github.io/zekun-go/play/)
 
 ## 三十天的学习计划
 
@@ -15,6 +15,22 @@
 每课按棋理、落子、自测、复盘四步展开。30 条参考变化有逐手解说，可以中途接着试下。点选课堂的棋子会显示整块棋的气。例题按指定变化判定，其他合法手段可在自由试下中探索。演示不计成绩。
 
 60 道自测答错后会进入学习计划的错题回练。亲手完成例题、答对两道自测并自行确认复盘任务后可打卡。12 道专项题另行练习。记录和笔记只保存在当前浏览器，清除网站数据将丢失这些记录。
+
+「棋理图解」提供 30 篇可搜索的图文讲解。每篇用两幅带标记的棋图说明原理、变化和易错点。直接阅读即可，无需落子。课堂里的「看图解」会跳转到当天主题。
+
+## 人机陪练与复盘
+
+在对弈厅选择人机对弈，选棋力和执子颜色。新手只考虑局部连接、提子和安全，初级混合局部选点与模型采样。进阶从模型看好的走法中选择，强手优先走策略得分最高的合法点，高手还会用有限的树搜索比较后续变化。五档代表相对难度，无对应的正式段位。
+
+- 人机沿用十九路棋盘、面积计分和白贴 7.5 点。悔棋退回上一次自己落子前。刷新同一标签页后可继续上局。你停一手后，AI 会配合停手进入计分，由你标记死子，也可继续对局。
+- 终局后点「AI 复盘」。分析只比较你下过的着手，不评停手。系统从同一局面分别算出实战和模型首选手之后的形势，优先显示估计分差改善较大的手，最多六处。可切换实战与建议、看双方可能的应手，或从该手前试下。即使中途主动离开，也可在复盘室查看最近一局。
+- 复盘只检查部分候选着，点数和应手都是参考。小模型和有限搜索可能漏看复杂死活、劫争或弃子意图。分析速度取决于设备。记录保存在当前浏览器，下完下一局会替换最近棋谱。
+
+### 本机计算与许可
+
+AI 运行在浏览器的 Web Worker 中，无需密钥、付费 API 或云端推理。新手对弈无需加载模型。其他档位及复盘首次按需加载合计约 7 MB 的模型与运行库，文件和网页一起托管在 GitHub Pages。AI 棋谱不会发给分析服务。
+
+网络权重来自 [KataGo g170e b10c128 官方模型](https://github.com/lightvector/KataGo/blob/master/cpp/tests/models/g170e-b10c128-s1141046784-d204142634.bin.gz)，保留[原许可](ai/KataGo-LICENSE.txt)。可用 Python 3 与 NumPy 运行 `python ai/convert.py 原始文件.bin.gz` 生成半精度权重和尺寸表。本站实现针对固定棋规的特征提取、推理与简化搜索，征子等特征使用有限深度。浏览器运行库为 TensorFlow.js Core 和 WASM backend 4.22.0，见 [Apache 2.0 许可](ai/runtime/Apache-2.0.txt)。
 
 ## 与朋友下棋
 

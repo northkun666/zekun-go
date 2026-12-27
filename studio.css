@@ -1,0 +1,92 @@
+/* Illustrated reading room */
+.atlas-link{margin-left:auto;font-size:14px;color:var(--green);gap:4px;white-space:nowrap}
+.library{display:grid;grid-template-columns:minmax(232px,278px) minmax(0,1fr);gap:28px;max-width:1176px;margin:auto;padding:38px 24px 70px;align-items:start}
+.topic-picker{padding:25px 18px 16px;position:sticky;top:24px}
+.topic-picker .eyebrow{padding:0 8px}
+.topic-picker .catalog{display:none}
+#lookup{width:100%;margin:20px 0 8px;height:42px}
+#topic-list{position:relative;overflow:auto;max-height:calc(100svh - 300px);scrollbar-width:thin;scrollbar-color:#9f896677 transparent}
+#topic-list h3{font-size:14px;color:var(--green);margin:22px 9px 8px}
+#topic-list .item{padding:6px 9px;gap:10px}
+#topic-list .item span{font:14px Georgia}
+.reading{padding:32px clamp(24px,3vw,45px)}
+.reading h1{font-size:clamp(28px,2.6vw,40px);margin:16px 0 10px}
+.reading .eyebrow a{font-size:14px;color:var(--green)}
+.reading h3{margin:24px 0 8px}
+.reading h3:before{content:'';width:4px;height:16px;background:var(--red);border-radius:3px}
+.reading>p{font-size:16px;line-height:1.9;color:#494339}
+.reading .playback{margin-top:26px;padding-top:20px;border-top:1px solid #90704d33;gap:20px}
+.diagrams{display:grid;grid-template-columns:1fr 1fr;gap:clamp(16px,2.3vw,34px);margin:23px 0 15px}
+.diagrams figure{margin:0;min-width:0}
+.diagram{display:block;background:#e7bb7c url(assets/kaya.webp) center/cover;border:1px solid #a8673652;border-radius:14px;box-shadow:inset 0 2px 3px #fff6,0 4px #936135,0 9px 16px #8154332e;width:100%;aspect-ratio:1}
+.diagrams figcaption{margin-top:18px;font-size:15px;line-height:1.65}
+.diagrams figcaption b{font-family:var(--song);color:#fff;background:#a94833;padding:1px 5px;border-radius:4px;margin-right:4px;font-size:14px}
+.legend{display:flex;flex-wrap:wrap;gap:12px 24px;padding:13px 0;border-block:1px solid #81634f20;font-size:13px;color:var(--sub)}
+.legend span{display:flex;align-items:center;gap:6px}
+.legend span:before{content:'';border:2px solid var(--red);width:9px;height:9px;border-radius:100%}
+.legend span.teal:before{background:#127367;border-color:white}
+.legend span.squares:before{background:white;border-radius:0;border-color:#5d554a}
+/* Match and coaching */
+.modes button{gap:5px}
+.level .choices{gap:6px}
+.level .fine{margin-top:11px;min-height:46px}
+#panel:has(.report-head){gap:17px}
+.report-head h1{margin:0 0 5px;font-size:32px}
+.report-head p{font-size:14px;color:var(--green)}
+.key-moves{display:flex;gap:8px;flex-wrap:wrap}
+.key-moves button{font-size:14px;min-height:36px;padding:0 12px;background:#fff8;border-radius:24px;border:1px solid #8676543d}
+.key-moves .picked{color:var(--red);border-color:#bc7162;background:#fff7ef}
+.diagnosis{gap:14px;padding:18px}
+.diagnosis h3{justify-content:space-between}
+.diagnosis small{font-weight:400;color:var(--green);font-size:14px}
+.diagnosis .tabs button{font-size:14px;min-height:36px}
+#reason{margin:0;font-size:15px;line-height:1.8}
+#panel:has(.report-head) .lesson-tag{letter-spacing:0}
+@media(max-width:1200px){
+ nav a{padding:0 10px;gap:6px;letter-spacing:0}
+}
+@media(max-width:1060px){
+ nav a svg,.modes svg{display:none}
+ .library{grid-template-columns:235px minmax(0,1fr);gap:16px;padding:25px 18px}
+ .topic-picker{padding:18px 12px}
+ .reading{padding:24px}
+}
+@media(max-width:890px){
+ nav a{padding:0 6px;font-size:14px}
+ .library{display:block;max-width:810px;margin:auto}
+ .topic-picker{position:static;margin-bottom:15px;padding:15px 18px}
+ .topic-picker .eyebrow{padding:0}
+ .topic-picker .catalog{display:inline-flex}
+ .topic-picker:not(.expanded) .topic-search{display:none}
+ #topic-list{max-height:42svh}
+}
+@media(max-width:779px){
+ .library{padding:16px 4% 45px}
+ .duel nav svg{display:inline-flex}
+ .modes svg{display:inline-flex}
+ .library .paper{border-radius:20px}
+ .reading h1{margin:12px 0 8px}
+ .reading .eyebrow{flex-wrap:wrap;gap:6px}
+ .reading .kicker,.reading .eyebrow a{font-size:13px;letter-spacing:0}
+ .reading>p{font-size:15px}
+ .diagrams figcaption{font-size:14px}
+ #panel:has(.report-head){gap:14px}
+}
+@media(max-width:590px){
+ .reading{padding:19px 17px}
+ .diagrams{grid-template-columns:1fr;gap:22px}
+ .reading .playback{gap:10px;font-size:13px}
+ .topic-picker h2{font-size:22px}
+}
+@media(max-width:450px){
+ nav a{padding:0 4px;font-size:clamp(12px,3.5vw,15px)}
+ .diagnosis{padding:14px}
+ .modes svg{display:none}
+ .diagnosis .tabs button{font-size:13px}
+}
+@media(max-width:370px){
+ .modes button,.level .choices button,.atlas-link,.unit span{font-size:13px}
+ .reading .kicker,.reading .eyebrow a{font-size:12px}
+ .diagnosis .tabs{padding:3px;gap:1px}
+ .diagnosis .tabs button,.diagnosis small{font-size:12px}
+}
