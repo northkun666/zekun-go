@@ -1,6 +1,6 @@
 # 泽坤围棋
 
-第一次打开首页会进入[新手指南](https://northkun666.github.io/zekun-go/#guide)。可以试下提子、体验课堂流程、查看陪练提示示例、选择好友对弈方式、比较实战与建议手。页面下方可搜索 20 个功能主题，页首问号可随时重新打开指南。课程和房间的直达链接会保留原来的目的地。
+第一次打开首页会进入[新手指南](https://northkun666.github.io/zekun-go/#guide)。可以试下提子、体验课堂流程、查看陪练提示示例、选择好友对弈方式、比较实战与建议手。页面下方可搜索 20 个功能主题，页首的「新手指南」按钮可随时重新打开指南。课程和房间的直达链接会保留原来的目的地。
 
 [全局示范](https://northkun666.github.io/zekun-go/#demo) · [AI 陪练](https://northkun666.github.io/zekun-go/play/#coach) · [实战错题](https://northkun666.github.io/zekun-go/#drills) · [单文件双人版](https://northkun666.github.io/zekun-go/play/portable.html)
 

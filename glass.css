@@ -21,10 +21,20 @@ nav a[aria-current],.tabs .picked,.variation .picked,.milestones .picked,.coach-
 nav a[aria-current]{color:var(--red)}
 nav a[aria-current]:after{display:block;width:12px;height:2px;bottom:4px;margin:auto;background:currentColor}
 .prefs .icon-btn{background:#fff7;box-shadow:inset 1px 1px #fffc,0 2px 5px #3d372008;border-radius:50%}
+.guide-entry{white-space:nowrap;gap:6px;background:linear-gradient(140deg,#ffffffe6,#edf6ed88);color:var(--green);border:1px solid #32685a40;font-weight:500;box-shadow:inset 0 1px 1px white,0 3px 8px #2e4e3212;border-radius:28px;padding:11px 15px}
+.guide-entry:hover{background:#fffdf6}
 .prefs .guide-entry[aria-current]{background:#fffdf6;color:var(--red);box-shadow:inset 0 0 0 1px #b6482929,0 2px 8px #55351317}
-@media(min-width:981px) and (max-width:1280px){
+@media(min-width:981px) and (max-width:1380px){
  .mast .prefs{gap:9px}
  .mast nav a{padding-inline:8px}
+}
+@media(min-width:780px) and (max-width:1160px){
+ .mast nav a svg,.prefs b{display:none}
+ .guide-entry{padding:9px 10px;font-size:14px}
+}
+@media(min-width:780px) and (max-width:980px){
+ .guide-entry svg{display:none}
+ .mast nav a{padding-inline:5px}
 }
 #tools{--surface:#fff9ec62;min-height:49px;margin-top:21px}
 .paper,dialog{border-radius:30px}
@@ -158,6 +168,7 @@ dialog::backdrop{background:#15272040;backdrop-filter:blur(5px)}
  nav a{padding-inline:5px}
 }
 @media(max-width:779px){
+ .guide-entry{padding:9px 11px}
  header{padding:9px 3% 0;height:auto}
  .mast{padding:8px 12px 5px;border-radius:26px;gap:1px}
  .mast nav{height:42px}.mast nav a{height:36px}
@@ -170,6 +181,10 @@ dialog::backdrop{background:#15272040;backdrop-filter:blur(5px)}
  .paper{border-radius:23px}
  .milestones button{font-size:13px}
  .hint-idle,.advice,.guide-goal,.score-guide{padding:14px}
+}
+@media(max-width:500px){
+ .guide-entry svg,.mast .gate svg{display:none}
+ .guide-entry{padding:9px 10px;font-size:14px}
 }
 @media(max-width:450px){
  .mast nav a{padding-inline:4px;font-size:clamp(12px,3.45vw,15px)}
@@ -186,13 +201,22 @@ dialog::backdrop{background:#15272040;backdrop-filter:blur(5px)}
 }
 @media(max-width:365px){
  #panel:has(.coach-lead),#panel:has(.guide-title),#panel:has(.milestones),#panel:has(.report-head),#panel:has(.score-guide){padding:14px}
- .mast{padding-inline:8px}
- .mast .gate{padding:8px;font-size:13px;gap:3px}
  .mast nav a{padding-inline:2px}
- .mast .logo img{width:29px;height:29px}
- .mast .logo{font-size:24px}
  .milestones button{font-size:12px}
  .variation button{padding:5px 3px}
+}
+@media(max-width:420px){
+ .mast .prefs{gap:4px}
+ .mast .guide-entry,.mast .gate{font-size:13px;padding:8px}
+}
+@media(max-width:380px){
+ .mast{padding-inline:8px}
+ .mast .logo img{width:29px;height:29px}
+ .mast .logo{font-size:24px}
+}
+@media(max-width:359px){
+ .mast .logo img{display:none}
+ .mast .icon-btn{width:28px;height:28px}
 }
 @supports not (backdrop-filter:blur(1px)){
  .mast,.paper,dialog,#tools{--surface:#fffaf1e8}

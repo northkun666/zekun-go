@@ -15,6 +15,7 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
   })
 }
 const icons={
+ compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M16.5 7.5l-2.7 6.3-6.3 2.7 2.7-6.3z',
  guide:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4.6 2.5c-1.2.8-1.6 1.2-1.6 2.5m0 3h.01',
  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
  music:'M9 17V5l12-3v14M9 17a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M21 16a3.5 3 0 1 1-7 0 3.5 3 0 0 1 7 0M9 9l12-3',
@@ -165,13 +166,13 @@ function woodMenu(){
 }
 export function header(active){
   const duel=active===2,root=duel?'../':'./'
-  const guide=document.documentElement.hasAttribute('data-portable')?'':`<a href="${duel?'../':''}#guide" class="icon-btn guide-entry" aria-label="新手指南" title="新手指南" ${active===8?'aria-current="page"':''} ${duel?'target="_blank" rel="noopener"':''}>${icon('guide',20)}</a>`
+  const guide=document.documentElement.hasAttribute('data-portable')?'':`<a href="${duel?'../':''}#guide" class="guide-entry" ${active===8?'aria-current="page"':''} ${duel?'target="_blank" rel="noopener" title="在新标签页打开新手指南"':''}>${icon('compass',18)}新手指南</a>`
   document.body.classList.toggle('duel',duel)
   $('header').innerHTML=`<div class="mast">
     <a class="logo" href="${root}" aria-label="泽坤围棋首页"><img src="${root}assets/mark.svg" width="44" height="44" alt="">泽坤<span>围棋</span></a>
     <nav>${duel?`<strong>${icon('users',21)} 十九路对弈厅</strong>${btn('help','对弈规则','info')}`:
       [['#plan','学习计划','list',3],['#lesson','互动课堂','book',0],['#atlas-1','棋理图解','layers',5],['#practice','专项练习','target',1],['#review','复盘室','reset',4]].map(([url,t,img,i])=>`<a href="${url}" ${i===active?'aria-current="page"':''}>${icon(img,18)}${t}</a>`).join('')}</nav>
-    <div class="prefs">${guide}${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换棋盘外观')}<b></b><a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
+    <div class="prefs">${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换棋盘外观')}<b></b>${guide}<a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
   </div>`
   musicBadge()
   if(document.documentElement.hasAttribute('data-portable')){

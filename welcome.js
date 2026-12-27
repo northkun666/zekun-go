@@ -52,7 +52,7 @@ export function welcome(el){
     <div class="quick-head"><h2>功能速查</h2><label>${icon('search',18)}<input type="search" id="guide-search" placeholder="搜功能，如联机、错题、音效" aria-label="搜索功能或问题"></label></div>
     <div class="quick-filters" role="group" aria-label="按功能筛选">${['全部',...groups].map((name,i)=>action('group-'+i,name)).join('')}</div>
     <div class="quick-results"></div>
-    <p class="guide-footer">下次点页首的 ${icon('guide',16)} 就能重新打开指南。学习记录保存在当前浏览器。</p>
+    <p class="guide-footer">下次点页首的「新手指南」就能重新打开这里。学习记录保存在当前浏览器。</p>
   </div>`
  const page=el.firstElementChild
  const find=s=>page.querySelector(s)
