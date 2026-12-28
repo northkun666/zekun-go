@@ -20,7 +20,7 @@ function embed(name){
 }
 const entry=embed('play/match.js')
 const textures=['kaya','mountains'].map(n=>'--texture-'+n+':url('+asset(n+'.webp','image/webp')+')')
-const css=':root{'+textures.join(';')+'}\n'+['style.css','school.css','studio.css','glass.css'].map(text).join('\n')
+const css=':root{'+textures.join(';')+'}\n'+['style.css','school.css','studio.css','glass.css','ink.css'].map(text).join('\n')
  .replace(/url\(assets\/([\w-]+\.(woff2|webp))\)/g,(_,name,ext)=>{
    if(name==='title.woff2')return 'local("Songti SC")'
    if(ext==='webp')return 'var(--texture-'+name.split('.')[0]+')'

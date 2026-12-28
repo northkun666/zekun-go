@@ -15,6 +15,8 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
   })
 }
 const icons={
+ sun:'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
+ moon:'M20.8 14A9.2 9.2 0 0 1 10 3.2 9.2 9.2 0 1 0 20.8 14Z',
  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M16.5 7.5l-2.7 6.3-6.3 2.7 2.7-6.3z',
  guide:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 4.6 2.5c-1.2.8-1.6 1.2-1.6 2.5m0 3h.01',
  search:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5',
@@ -160,9 +162,21 @@ function musicMenu(){
     $('dialog output').textContent=volume+'%'
   }
 }
+function applyTheme(value){
+  const night=value==='night'
+  document.documentElement.dataset.theme=night?'night':'day'
+  $('meta[name="theme-color"]').content=night?'#101e23':'#f7f2e8'
+}
+applyTheme(read('theme','day'))
+window.addEventListener('storage',e=>{
+  if(e.key==='zkgo.theme')applyTheme(read('theme','day'))
+})
 function woodMenu(){
-  modal('棋盘外观',`<p class="summary">只改变本机的棋盘外观，棋局和落子保持不变。</p>
-    <div class="skins">${['金榧','胡桃','青瓷','月白'].map((name,i)=>btn('skin-'+i,`<span data-wood="${i}" class="sample"></span>${name}${document.body.dataset.wood==i?icon('check'):''}`,'','skin')).join('')}</div>`)
+  modal('外观与棋盘',`<h3>页面主题</h3>
+    <div class="themes" role="group" aria-label="页面主题">${[['day','水墨','sun'],['night','墨夜','moon']].map(([id,name,img])=>
+      `<button type="button" data-act="theme-${id}" aria-pressed="${document.documentElement.dataset.theme===id}">${icon(img,20)}${name}${icon('check',16)}</button>`).join('')}</div>
+    <h3>棋盘材质</h3><p class="summary">主题和棋盘可自由搭配，切换时保留当前棋局。</p>
+    <div class="skins">${['金榧','胡桃','青瓷','月白'].map((name,i)=>`<button type="button" data-act="skin-${i}" aria-pressed="${document.body.dataset.wood==i}" class="skin"><span data-wood="${i}" class="sample"></span>${name}${document.body.dataset.wood==i?icon('check'):''}</button>`).join('')}</div>`)
 }
 export function header(active){
   const duel=active===2,root=duel?'../':'./'
@@ -172,7 +186,7 @@ export function header(active){
     <a class="logo" href="${root}" aria-label="泽坤围棋首页"><img src="${root}assets/mark.svg" width="44" height="44" alt="">泽坤<span>围棋</span></a>
     <nav>${duel?`<strong>${icon('users',21)} 十九路对弈厅</strong>${btn('help','对弈规则','info')}`:
       [['#plan','学习计划','list',3],['#lesson','互动课堂','book',0],['#atlas-1','棋理图解','layers',5],['#practice','专项练习','target',1],['#review','复盘室','reset',4]].map(([url,t,img,i])=>`<a href="${url}" ${i===active?'aria-current="page"':''}>${icon(img,18)}${t}</a>`).join('')}</nav>
-    <div class="prefs">${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换棋盘外观')}<b></b>${guide}<a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
+    <div class="prefs">${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换页面主题与棋盘外观')}<b></b>${guide}<a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
   </div>`
   musicBadge()
   if(document.documentElement.hasAttribute('data-portable')){
@@ -184,19 +198,47 @@ export function header(active){
 
 let shown, moveHandler
 const board=$('#board')
+const frames=new WeakMap()
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+// Only a single forward play can collect stones. Repaints for hints and
+// coordinates share its animation clock, even if the worker responds early.
+function moveFrame(el,state,options){
+  const old=frames.get(el),before=options.before??old?.state
+  const {b,n,last,turn,key}=state,now=performance.now()
+  const frame={state}
+  frames.set(el,frame)
+  if(reducedMotion.matches||last==null||last<0||!b[last])return
+  if(old?.state.key===key&&old.state.last===last){
+    if(!old.motion||now-old.motion.start>=420)return
+    frame.motion=old.motion
+  }else if(options.animate){
+    const taken=[]
+    if(before?.n===n&&before.turn!==turn&&!before.b[last]){
+      for(let p=0;p<b.length;p++){
+        if(p===last||b[p]===before.b[p])continue
+        if(b[p]||before.b[p]!==turn)return
+        taken.push(p)
+      }
+    }
+    frame.motion={start:now,taken}
+  }else return
+  el.style.setProperty('--age',(frame.motion.start-now)+'ms')
+  return frame.motion
+}
 export function renderBoard(state,options={}) {
   shown=[state,options]
   paintBoard(board,state,options)
 }
 export function paintBoard(board,state,options={}) {
   const {n,b,last,turn}=state
-  const {target,dead=[],owners,canPlay=true,animate=false,wrong,preview=turn,inspect}=options
+  const {target,dead=[],owners,canPlay=true,wrong,preview=turn,inspect}=options
+  const motion=moveFrame(board,state,options)
   const pad=n===9?8.7:n===13?6.6:5.2
   const d=(100-2*pad)/(n-1)
   const stars=n===9?[2,6]:n===13?[3,9]:[3,9,15]
   const pos=i=>pad+d*i
   board.style.setProperty('--d',d+'%')
-  board.className='board n'+n+(canPlay?' active':'')+(' turn'+preview)
+  board.className='board n'+n+(canPlay?' active':'')+(' turn'+preview)+(options.thinking?' thinking':'')
   let svg='',cells=''
   for(let i=0;i<n;i++){
     svg+=`M${pos(i)},${pad}V${100-pad}M${pad},${pos(i)}H${100-pad}`
@@ -205,7 +247,7 @@ export function paintBoard(board,state,options={}) {
   for(let p=0;p<b.length;p++){
     const x=p%n,y=Math.floor(p/n),c=b[p]
     const star=(stars.includes(x)&&stars.includes(y))||x===y&&x===(n-1)/2
-    let cls=c?'piece s'+c+(p===last?' last':'')+(animate&&p===last?' drop':'')+(dead.includes(p)?' dead':''):'empty'+(star?' star':'')
+    let cls=c?'piece s'+c+(p===last?' last':'')+(motion&&p===last?' drop':'')+(dead.includes(p)?' dead':''):'empty'+(star?' star':'')
     if(target===p)cls+=' target'
     if(inspect?.points.has(p))cls+=' selected-stone'
     if(inspect?.liberties.has(p))cls+=' liberty'
@@ -214,6 +256,16 @@ export function paintBoard(board,state,options={}) {
   }
   const focused=board.contains(document.activeElement)?document.activeElement.dataset.p:null
   board.innerHTML=`<svg class="lines" viewBox="0 0 100 100"><path d="${svg}" fill="none"/><rect x="${pad}" y="${pad}" width="${100-2*pad}" height="${100-2*pad}" fill="none"/></svg>`+cells
+  motion?.taken.forEach((p,i)=>{
+    const piece=document.createElement('i')
+    piece.className='collected s'+turn
+    piece.setAttribute('aria-hidden','true')
+    piece.style.cssText=`left:${pos(p%n)}%;top:${pos(Math.floor(p/n))}%;--lag:${Math.min(i,6)*8}ms`
+    const remove=()=>piece.remove()
+    piece.addEventListener('animationend',remove,{once:true})
+    piece.addEventListener('animationcancel',remove,{once:true})
+    board.append(piece)
+  })
   if(focused!=null) board.querySelector('[data-p="'+focused+'"]')?.focus({preventScroll:true})
 }
 board.onclick=e=>{const el=e.target.closest('[data-p]');if(el)moveHandler(+el.dataset.p)}
@@ -222,11 +274,11 @@ board.onkeydown=e=>{
   const q=({ArrowUp:p-n,ArrowDown:p+n,ArrowLeft:p-1,ArrowRight:p+1})[e.key]
   if(q!=null){e.preventDefault();board.querySelector('[data-p="'+q+'"]')?.focus()}
 }
-export const boardExtras=()=>tool('coords','grid','显示或隐藏坐标')+tool('full',document.body.classList.contains('full')?'shrink':'focus','切换大棋盘')
+export const boardExtras=(match=false)=>tool('coords','grid','显示或隐藏坐标')+(match?btn('immerse','沉浸','focus','immerse-toggle'):tool('full',document.body.classList.contains('full')?'shrink':'focus','切换大棋盘'))
 function full(){
   document.body.classList.toggle('full')
   const el=$('[data-act=full]')
-  el.innerHTML=icon(document.body.classList.contains('full')?'shrink':'focus',20)
+  if(el)el.innerHTML=icon(document.body.classList.contains('full')?'shrink':'focus',20)
 }
 export function bind(move,action) {
   moveHandler=move
@@ -237,6 +289,11 @@ export function bind(move,action) {
     const a=el.dataset.act
     if(a==='music')musicMenu()
     else if(a==='wood')woodMenu()
+    else if(a==='theme-night'||a==='theme-day'){
+      const value=a.slice(6)
+      applyTheme(value);save('theme',value)
+      dialog.querySelectorAll('[data-act^="theme-"]').forEach(button=>button.setAttribute('aria-pressed',button===el))
+    }
     else if(a.startsWith('track-')){chooseTrack(+a.at(-1));musicMenu()}
     else if(a.startsWith('skin-')){document.body.dataset.wood=a.at(-1);save('wood',a.at(-1));woodMenu()}
     else if(a==='sound'){

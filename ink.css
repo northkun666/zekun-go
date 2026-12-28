@@ -1,0 +1,143 @@
+/* Page appearance is independent of the material of the board. */
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 24px}
+.themes button{min-height:64px;border:1px solid #92724a3d;border-radius:17px;padding:0 15px;justify-content:flex-start;font-size:16px;font-weight:600}
+.themes button[data-act=theme-day]{background:linear-gradient(100deg,#fffbf1f2,#fff6df61),url(assets/mountains.webp) left center/cover;color:#392e25}
+.themes button[data-act=theme-night]{background:linear-gradient(100deg,#10232df2,#23465c83),url(assets/mountains.webp) right center/cover,#416b82;background-blend-mode:normal,multiply,normal;color:#edfbff}
+.themes button svg:last-child{margin-left:auto;visibility:hidden}
+.themes [aria-pressed=true]{outline:2px solid var(--green);outline-offset:3px}
+.themes [aria-pressed=true] svg:last-child{visibility:visible}
+.modal-body h3+.summary{margin-top:7px}
+.modal-body:has(.themes) .skins{margin-top:17px}
+@media(max-width:380px){.themes button{padding-inline:9px;gap:5px}}
+
+/* Keep the board centered, with one unobstructed strip for live play. */
+#tools .immerse-toggle{font-weight:600;color:var(--green);gap:5px}
+#tools .immerse-toggle:hover{color:var(--red)}
+.duel #tools:has(.immerse-toggle) .row{gap:clamp(10px,1.2vw,18px)}
+.immersive header,.immersive #panel{display:none}
+.immersive main{
+ --board:min(95vw,calc(100svh - 120px),1040px);
+ min-height:100svh;padding:16px 0;justify-content:center;align-items:center
+}
+.immersive .table{display:grid;justify-items:center;width:min(96vw,max(var(--board),580px))}
+.immersive .wood{width:var(--board)}
+.immersive #tools{width:100%;min-height:58px;gap:8px;padding:8px 15px 8px 22px;border-radius:32px}
+.immersive #tools .whose{gap:10px;white-space:nowrap}
+.immersive #tools .whose small{font-size:13px;font-weight:400;color:var(--sub);padding-left:10px;border-left:1px solid var(--line)}
+.immersive #tools .row{margin-left:auto}
+.immersive #tools button{min-height:36px;padding-inline:7px;white-space:nowrap}
+.immersive #tools .immerse-toggle{background:#386c5b14;border-radius:25px;padding:0 15px;border:1px solid #49786429}
+.immersive .downloads{top:max(10px,env(safe-area-inset-top));bottom:auto}
+@media(max-width:700px){
+ .immersive #tools .whose small{display:none}
+ .immersive #tools{padding-inline:14px 10px}
+ .immersive #tools button{padding-inline:3px}
+}
+@media(max-width:540px){
+ .duel #tools:has(.immerse-toggle) .row{gap:9px}
+ .duel:not(.immersive) #tools:has(.immerse-toggle) .row button:not(.icon-btn) svg{display:none}
+ .immersive main{--board:min(95vw,calc(100svh - 164px))}
+ .immersive #tools{display:grid;grid-template-columns:1fr auto;border-radius:23px;gap:5px;padding:10px 14px}
+ .immersive #tools .whose small{display:inline}
+ .immersive #tools .row{grid-area:2/1/3/-1;width:100%;justify-content:space-evenly;border-top:1px solid var(--line);padding-top:5px}
+ .immersive #tools .row button{flex:1}
+ .immersive #tools .immerse-toggle{min-height:34px;padding:0 10px}
+ .immersive #tools .row button:not(.icon-btn) svg{display:block}
+}
+@media(max-width:370px){
+ .duel:not(.immersive) #tools:has(.immerse-toggle){padding-inline:7px}
+ .duel:not(.immersive) #tools:has(.immerse-toggle) .row{gap:6px}
+ .duel:not(.immersive) #tools:has(.immerse-toggle) .mini{width:16px}
+ .duel:not(.immersive) #tools:has(.immerse-toggle) button{font-size:13px}
+ .immersive #tools .whose small{display:none}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .immersive main{--board:min(94vw,calc(100svh - 88px));padding:6px 0}
+ .immersive #tools{margin-top:15px;display:flex;min-height:46px;padding:4px 10px}
+ .immersive #tools .whose small{display:none}
+ .immersive #tools .row{width:auto;border:0;padding:0}
+ .immersive #tools .row button:not(.icon-btn) svg{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .immersive .table{animation:sheet-in .28s ease-out}
+}
+
+/* Ink night. Use the same landscape, lit in blue-grey, with jade glass
+   highlights and vermilion seals. Keep all game markers board-relative. */
+:root[data-theme=night]{
+ color-scheme:dark;
+ --ink:#edf4f0;--sub:#b9caca;--muted:#9eafb1;
+ --red:#ffab91;--bright:#fa9377;--green:#93e1cc;
+ --paper:#172930;--line:#c6e7eb33;--rim:#d4faff33;--glint:#e7ffff12;
+ --glass-edge:inset 1px 1px 1px #e6ffff28,inset -1px -1px 1px #ceeaff0b,inset 0 0 16px #bdeeff07;
+ --float:0 20px 48px -15px #01080e80,0 3px 7px #03091125;
+ --enamel:linear-gradient(130deg,#9fd6ec17,#c2fcf909);
+ --jade:linear-gradient(135deg,#36675f,#1b514c);
+ background:#101e23
+}
+[data-theme=night] body:before{
+ /* The highlight follows the painted sun when the 1586 × 992 wash is cropped. */
+ --wash:max(100vw,159.88vh);
+ --moon:calc(var(--wash) * .022);
+ background-image:radial-gradient(circle var(--moon) at 89.3% 21.1%,#fff3d6b8 18%,#fff5dba3 84%,#fff8e599 96%,#f8ffff4a 102%,#ffffed12 180%,transparent 410%),linear-gradient(165deg,#243e4a,#345369 43%,#1b3441 92%),url(assets/mountains.webp);
+ background-size:var(--wash) calc(var(--wash) * .6255),cover,var(--wash) calc(var(--wash) * .6255);
+ background-blend-mode:screen,multiply,normal;opacity:1
+}
+@media(max-aspect-ratio:4/5){
+ [data-theme=night] body:before{background-position:15% center}
+}
+[data-theme=night] .logo{color:#f6f1e6}
+[data-theme=night] .logo img{filter:brightness(1.2) invert(1) hue-rotate(180deg)}
+[data-theme=night] .logo span{background:#ad4436}
+[data-theme=night] :is(.mast,.paper,dialog,#tools){
+ --surface:#10232cbd;
+ background:radial-gradient(110% 130% at var(--mx,10%) var(--my,0%),#c4edff15,transparent 60%),linear-gradient(135deg,#92dce108,transparent 55%,#7fb0c010),var(--surface);
+ border-color:var(--rim);box-shadow:var(--glass-edge),var(--float)
+}
+[data-theme=night] #tools{color:var(--ink)}
+[data-theme=night] :is(.mast,#tools){--surface:#0c1e26ba}
+[data-theme=night] dialog,[data-theme=night] .downloads .meter{--surface:#122630f5}
+[data-theme=night] dialog::backdrop{background:#02101888}
+[data-theme=night] .modal-head{border-color:var(--line)}
+[data-theme=night] :is(p,.principle p,.exercise p,.reading>p,.walk-copy>p,.walk-outcome p,.quick-body p,.quick-empty p,.feedback){color:#d0deda}
+[data-theme=night] :is(.fine,.player p,.player small,.answer span,.guide-footer,.walk-stages button,.journey span,.pathways small,.checkpoint small,.quick-group summary small,.quick-group summary svg){color:var(--sub)}
+[data-theme=night] :is(.prefs b,#tools b,.helps i){background:#c5e3e451}
+[data-theme=night] :is(.guide-entry,.prefs .icon-btn,.outline,.duel .gate,.choices button,.key-moves button,.coach-switch,.quick-filters button,.backups button,.quick-head label){
+ background:var(--enamel);box-shadow:inset 0 1px 1px #e1ffff18,0 3px 8px #010a1117;border-color:var(--rim);color:var(--ink)
+}
+[data-theme=night] :is(.guide-entry,.prefs .icon-btn.playing,.backups button){color:var(--green)}
+[data-theme=night] :is(nav a[aria-current],.prefs .guide-entry[aria-current],.tabs .picked,.variation .picked,.milestones .picked,.coach-switch.on,.choices button.picked,.key-moves .picked,.quick-filters [aria-pressed=true],.walk-stages button[aria-current],.walk-options .chosen,.walk-caption .chosen,.walk-caption .guided-hint){
+ background:linear-gradient(135deg,#99ebcf3b,#6acaab24);color:#a3efd9;border-color:#89d7be9c;box-shadow:var(--glass-edge),0 3px 12px #03151c2e
+}
+[data-theme=night] :is(.primary,.gate,.drill-link){color:#fff;box-shadow:inset 0 1px 2px #fff4,0 4px 10px #030a111f}
+[data-theme=night] :is(.duel .primary,.drill-link,.gate){background:var(--jade);border-color:#aed9c64a}
+[data-theme=night] .duel .gate{color:var(--ink);background:var(--enamel)}
+[data-theme=night] :is(.outline,.guide-entry,.duel .gate,nav a:not([aria-current]),.prefs .icon-btn,.choices button,.quick-filters button,.backups button):enabled:hover,
+[data-theme=night] :is(.guide-entry,.duel .gate,nav a:not([aria-current]),a.outline):hover{background:#9cddce24;color:var(--green);border-color:#9cddce66}
+[data-theme=night] :is(.exercise,.advice,.coach-lead,.hint-idle,.checkpoint,.course-bridge,.score-guide,.guide-goal,.player,.answer,.footnote,.walk-sampler){
+ background:var(--enamel);border-color:#bee6ee20;box-shadow:inset 0 1px 2px #e4ffff12,0 4px 12px #030a110f
+}
+[data-theme=night] :is(.tabs,.journey,.milestones,.drill-tabs,.walk-options,.track){
+ background:#07142154;border-color:#bce4eb1c;box-shadow:inset 0 2px 5px #030d182e,0 1px 1px #e2ffff12
+}
+[data-theme=night] :is(.player.turn,.answer.yes,.exercise.won){background:#60cd971d;border-color:#85d2ad8c}
+[data-theme=night] :is(.exercise.retry,.answer.no){background:#df684e19;border-color:#ffa98570}
+[data-theme=night] :is(.won h3,.won .helps,.stage .item svg,.journey .past,.duel .lesson-tag span){color:var(--green)}
+[data-theme=night] :is(.variation .play-suggested,.journey .past,.duel .lesson-tag span,.immersive #tools .immerse-toggle){background:#87dfbd21}
+[data-theme=night] :is(.journey .here,.walk-stages [aria-current] i){background:#97dec9;color:#10282a}
+[data-theme=night] :is(.item:hover,.item.chosen,.lesson-tag span){background:#fc9b711c}
+[data-theme=night] :is(input:not([type=range]),textarea){background:#04131c54;color:var(--ink);border-color:#d5f4ff42}
+[data-theme=night] .quick-head input{background:none}
+[data-theme=night] ::placeholder{color:#a1b2b7}
+[data-theme=night] :is(.stage p,.classics a,.legend,.reading .playback,.walk-head,.quick-group details){border-color:var(--line)}
+[data-theme=night] .walk-head{box-shadow:none}
+[data-theme=night] .walk-stages i{background:#d5f5ff17}
+[data-theme=night] .full .table{background:#0d1a22f7}
+[data-theme=night] .wood:before{content:'';position:absolute;inset:0;border-radius:inherit;background:linear-gradient(150deg,#27181b12,#150a0a26);pointer-events:none}
+[data-theme=night] .mini.s1{box-shadow:inset 0 -1px 2px #0002,0 0 0 1px #b3d4dd4d,0 2px 4px #0006}
+[data-theme=night] .board{--red:#b63723;--bright:#b93b26}
+[data-theme=night] #toast{color:#fff;background:#102730f2;border:1px solid var(--rim)}
+[data-theme=night] :focus-visible{outline-color:#83dcca}
+@supports not (backdrop-filter:blur(5px)){
+ [data-theme=night] :is(.mast,.paper,dialog,#tools){--surface:#142a33f7}
+}

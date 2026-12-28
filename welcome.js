@@ -120,7 +120,7 @@ export function welcome(el){
    }
    const state=isBoard?(caught?play([exercise],answer):exercise):hint?opening:play([start(19)],index(19,better?'D4':'A1'))
    const target=isBoard&&!caught?answer:hint&&hinted?index(19,'R17'):null
-   paintBoard(board,state,{target,coords:true,canPlay:isBoard&&!caught,animate:isBoard&&caught||step===4})
+   paintBoard(board,state,{target,coords:true,canPlay:isBoard&&!caught,animate:isBoard&&caught||step===4,before:isBoard?exercise:null})
    const status=find('.walk-note span')
    if(!isBoard){
      board.querySelectorAll('button').forEach(b=>{b.tabIndex=-1;b.disabled=true})

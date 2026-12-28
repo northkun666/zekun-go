@@ -26,7 +26,7 @@ function select(item){
  history.replaceState(null,'','#drills-'+card.id)
  draw()
 }
-function draw(){
+function draw(animate=false){
  const side=h.at(-1).turn,done=passed||mode!=='try'
  let s=h.at(-1)
  if(done){
@@ -38,7 +38,7 @@ function draw(){
    }
  }
  const count=cards.filter(c=>!c.mastered).length
- renderBoard(s,{canPlay:!done&&!busy,target:!done&&hint?card.p:null,wrong:!done?choice:null})
+ renderBoard(s,{canPlay:!done&&!busy,target:!done&&hint?card.p:null,wrong:!done?choice:null,thinking:busy,animate})
  $('#tools').innerHTML=`<span class="whose">${stone(side)} ${done?'对照棋形':nameOf(side)+'棋先行'}</span><div class="row">${boardExtras()}</div>`
  $('#panel').innerHTML=`
  <div class="eyebrow"><div class="lesson-tag"><span>实战错题</span>待练 ${count} / ${cards.length}</div>${btn('cards','题目列表','list','catalog')}</div>
@@ -90,7 +90,7 @@ export async function drillMove(p){
    assisted=true
    message=p===card.original?'这是当时的实战落点。'+clue():explain
  }
- logResult(ok&&!assisted);draw()
+ logResult(ok&&!assisted);draw(ok)
 }
 function clue(){
  return ({2:'看看哪一串对方棋只剩一口气。',3:'优先比较三、四线还有哪些空角。',5:'先找双方气最少的棋块。',7:'看看哪里能把己方几块棋连起来。'})[card.lesson]||'把视线移远，比较别处的要点。'

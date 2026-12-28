@@ -43,6 +43,19 @@ async function respond(){
 
 const size=19,panel=$('#panel')
 const portable=document.documentElement.hasAttribute('data-portable')
+function exitImmersion(){
+  document.body.classList.remove('immersive')
+}
+function toggleImmersion(){
+  if(!game)return
+  document.body.classList.toggle('immersive')
+  display()
+  window.scrollTo(0,0)
+  $('[data-act=immerse]')?.focus({preventScroll:true})
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!e.repeat&&!$('dialog').open&&document.body.classList.contains('immersive'))toggleImmersion()
+})
 
 let transfer=0,manual=false,attempt=0
 function resetTransport(){
@@ -91,7 +104,7 @@ async function startDirect(host){
       status='playing'
       if(host){sync();display()}
     },receive,error(){
-      if(request===attempt&&!game?.result){status='failed';directError()}
+      if(request===attempt&&!game?.result){status='failed';display()}
     }})
     const signal=await link.create(input)
     if(request!==attempt||status!=='loading')return
@@ -154,6 +167,7 @@ function choices(pref,items,chosen){
   return '<div class="choices">'+items.map(([v,caption])=>btn(pref+v,caption,'',v===chosen?'picked':'')).join('')+'</div>'
 }
 function lobby(){
+  exitImmersion()
   document.title='泽坤围棋 · '+(guided?'AI 陪练':robot?'人机对弈':'对弈厅')
   const paused=robot&&getCache('ai')
   $('main').classList.add('lobby')
@@ -214,14 +228,30 @@ function display(animate=false){
   const live=enabled&&!game.request&&(myTurn||scoring)
   const last=s.last==null?'未落子':s.last<0?'停一手':label(s.n,s.last)
   const practice=robot&&!end&&!scoring, demo=practice&&guide.step>0
+  // Show the full panel for scoring, reconnecting and decisions requiring consent.
+  const canImmerse=connected()&&!end&&!scoring&&!game.request&&!demo&&!failed&&(!transfer||myTurn)
+  if(!canImmerse)exitImmersion()
+  if(canImmerse)document.body.classList.remove('full')
+  const immersive=document.body.classList.contains('immersive')
   if(practice&&myTurn&&guide.auto&&!guide.busy&&!guide.result&&!guide.error){
     ask(game,display,false,animate)
     return
   }
   const target=practice&&!demo&&myTurn?guide.result?.line?.[0].p:null
-  renderBoard(demo?preview(historyList):s,{target,canPlay:!!live&&!demo,preview:scoring?0:s.turn,dead:game.dead,owners:result?.owners,animate})
-  $('#tools').innerHTML=`<span class="whose">${stone(s.turn)}${demo?'预演 · 第 '+guide.step+' 手':end?'对局结束':scoring?'确认死子':!connected()?'等待连接':nameOf(s.turn)+'棋落子'}</span>
-    <div class="row">${practice&&myTurn?(demo?btn('show-real','实战','back'):btn('hint-ai',guide.busy?'分析中':target!=null?target<0?'停一手':label(19,target):'提示','hint','',guide.busy)):''}${btn('save','棋谱','download','',!game.moves.length)}<b></b>${boardExtras()}</div>`
+  const aiTurn=practice&&!myTurn&&!failed
+  renderBoard(demo?preview(historyList):s,{target,canPlay:!!live&&!demo,preview:scoring?0:s.turn,dead:game.dead,owners:result?.owners,animate,before:animate?historyList.at(-2):null,thinking:aiTurn||guide.busy})
+  const turnLabel=demo?'预演 · 第 '+guide.step+' 手':end?'对局结束':scoring?'确认死子':!connected()?'等待连接':aiTurn?'AI 思考中':nameOf(s.turn)+'棋落子'
+  const hint=practice&&myTurn?(demo?btn('show-real','实战','back'):btn('hint-ai',guide.busy?'分析中':target!=null?target<0?'建议停手':label(19,target):'提示','hint','',guide.busy)):''
+  const undoDisabled=!enabled||game.moves.length<(robot?(game.startAt??me-1)+1:1)
+  if(immersive){
+    const status=awaiting?'同步中…':!myTurn&&!robot?'对手思考中':turnLabel
+    $('#tools').innerHTML=`<span class="whose" role="status">${stone(s.turn)}${status}<small>已下 ${game.moves.length} 手</small></span>
+      <div class="row">${hint}${transfer?'':btn('undo','悔棋','undo','',undoDisabled)}${btn('pass','停一手','','',!live)}</div>
+      ${btn('immerse','退出沉浸','shrink','immerse-toggle')}`
+  }else{
+    $('#tools').innerHTML=`<span class="whose" role="status">${stone(s.turn)}${turnLabel}</span>
+      <div class="row">${hint}${btn('save','棋谱','download','',!game.moves.length)}<b></b>${boardExtras(canImmerse)}</div>`
+  }
   if(!connected()&&!end){if(manual)directError();else showRoom();return}
   let caption=end|| (scoring?'终局计分':robot?myTurn?'轮到你了':failed?'计算中断':'AI 思考中':offline?nameOf(s.turn)+'棋落子':awaiting?'同步中…':myTurn?'轮到你了':'对手思考中')
   let text=end?'本局共 '+game.moves.length+' 手，可下载棋谱复盘。':scoring?'点击棋子标记或取消整块死子，小方块代表归属。双方确认后结束。':game.moves.length?'第 '+game.moves.length+' 手 · '+nameOf(3-s.turn)+'棋 '+last:'黑棋先行，在交叉点落子。'
@@ -236,7 +266,7 @@ function display(animate=false){
   if(!end&&scoring&&game.confirm)text=game.confirm===me?'你已确认，等待对方同意。改动死子会重置确认。':'对手已确认计分，请核对死子和得分。'
   let controls=end?btn('save','下载棋谱','download','outline')+btn('quit','返回大厅','back','primary'):scoring?
     btn('resume','继续对局','','outline',!enabled)+btn('agree','确认计分','check','primary',!enabled||game.confirm===me):
-    btn('undo','悔棋','undo','outline',!enabled||game.moves.length<(robot?(game.startAt??me-1)+1:1))+btn('pass','停一手','','primary',!live)
+    btn('undo','悔棋','undo','outline',undoDisabled)+btn('pass','停一手','','primary',!live)
   if(robot&&end&&game.moves.length)controls=btn('quit','返回大厅','back','outline')+'<a href="../#review" class="primary">AI 复盘 '+icon('arrow')+'</a>'
   if(robot&&failed&&!end)controls=btn('retry-ai','重试','','primary')+btn('simple-ai','换成新手','','outline',level===0)
   if(transfer&&!end){
@@ -372,6 +402,7 @@ function move(p){
 }
 header(2)
 bind(move,a=>{
+  if(a==='immerse'){toggleImmersion();return}
   if(a==='help')modal('对弈规则',`<p><strong>落子</strong>　黑先白后，交替在空交叉点上落子。无气的棋子会被提走。禁止自杀和重现之前的全盘棋形。</p><br>
   <p><strong>终局</strong>　双方连续停一手，点选死子后确认。若对死活有分歧，点击继续对局，下到双方认可。</p><br>
   <p><strong>计分</strong>　十九路面积计分。活子和仅由己方围住的空点各计 1 点，剩余公气不分给双方。白贴 7.5 点，提子不另加分。</p><br>
@@ -433,6 +464,11 @@ bind(move,a=>{
     }
     if(a==='hint-ai'&&!guide.busy){
       if(guide.result){
+        if(document.body.classList.contains('immersive')){
+          const {p,theme,why}=guide.result.line[0]
+          modal('建议'+(p<0?'停一手':'下在 '+label(size,p)),`<p><strong>${theme}</strong></p><p>${why}</p><div class="steps dialog-actions">${btn('close','自己试下','','outline')}${btn('follow','按建议下','check','primary')}</div>`)
+          return
+        }
         if(document.body.classList.contains('full'))$('[data-act=full]').click()
         panel.querySelector('.advice')?.scrollIntoView({block:'nearest'})
       }else ask(game,display)
@@ -446,7 +482,7 @@ bind(move,a=>{
     }
     if(a==='show-real'){guide.step=0;display()}
     if(a==='follow'&&guide.result){
-      guide.step=0;act('move',guide.result.line[0].p)
+      close();guide.step=0;act('move',guide.result.line[0].p)
     }
   }
   if(a==='copy')copyText(invite())
@@ -496,5 +532,5 @@ function restore(){
 }
 window.addEventListener('pagehide',()=>{interrupt();link?.stop()})
 window.addEventListener('pageshow',e=>{if(e.persisted){if(code)restore();else if(game)display()}})
-window.addEventListener('hashchange',()=>{interrupt();resetTransport();game=link=code=null;restore()})
+window.addEventListener('hashchange',()=>{exitImmersion();document.body.classList.remove('full');close();interrupt();resetTransport();game=link=code=null;restore()})
 restore()

@@ -88,7 +88,7 @@ function report(){
    <p>${progress?'分别计算你当时的走法与模型建议的走法。可以先回看原谱，分析会继续。':played?'本局没有筛出改善明显的替代手。你可以在原谱里试试自己想过的其他走法。':'在下一局落子后，再来看看可以怎么改进。'}</p></div>`
  }
  const status=failed?'加载未完成，请检查网络后重试。':progress||('已完成 · '+picks.length+' 处值得回看')
- renderBoard(position,{canPlay:false})
+ renderBoard(position,{canPlay:false,thinking:!!progress})
  $('#tools').innerHTML=`<span class="whose">${stone(3-position.turn)} ${note?(withReply?'可能的应手':['实战','建议'][mode])+' · '+coord(position.last):'终局'}</span><div class="row">${boardExtras()}</div>`
  $('#panel').innerHTML=`<div class="eyebrow"><div class="lesson-tag"><span>AI 复盘</span>${title}</div></div>
    <div class="report-head"><h1>关键手回看</h1><p id="report-status" role="status">${status}</p></div>
@@ -114,10 +114,10 @@ export function openReview(demo=false){
    active=true;analyse()
  }else show()
 }
-function show(){
+function show(animate=false){
  const n=seq.length-1,s=line?.at(-1)??seq[cursor]
  const who=s.last==null?'开局':nameOf(3-s.turn)+'棋 '+(s.last<0?'停一手':label(19,s.last))
- renderBoard(s,{canPlay:!!line})
+ renderBoard(s,{canPlay:!!line,animate})
  $('#tools').innerHTML=`<span class="whose">${stone(s.turn)} ${line?'试下 · '+nameOf(s.turn)+'棋':'第 '+cursor+' 手'}</span><div class="row">${line?btn('revert','撤回','undo','',line.length===cursor+1):''}${boardExtras()}</div>`
  $('#panel').innerHTML=`<div class="eyebrow"><div class="lesson-tag"><span>复盘室</span>十九路</div>
  ${read('record',null)?btn('switch',record?'教学示例':'最近对局','book','catalog'):''}</div>
@@ -139,7 +139,7 @@ export function reviewMove(p){
  if(!line){toast('选择「从这里试下」，就可以另摆变化');return}
  const next=play(line,p)
  if(next.error){toast(next.error);return}
- line.push(next);clickStone(next.turn===1);show()
+ line.push(next);clickStone(next.turn===1);show(true)
 }
 export function reviewAction(a){
  if(a==='report'){active=true;line=null;return report()}
@@ -163,5 +163,5 @@ export function reviewAction(a){
  else if(a==='branch')line=line?null:seq.slice(0,cursor+1)
  else if(a==='revert'&&line.length>cursor+1)line.pop()
  else return
- show()
+ show(a==='forward')
 }
