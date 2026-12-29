@@ -1,5 +1,6 @@
 import {readCards,storeCards,restoreCard,categories} from './mistake-bank.js'
 import {compute,cancelAI} from './ai/client.js'
+import {noteTry} from './progress.js'
 import {play,nameOf,label,start} from './engine.js'
 import {$,stone,btn,boardExtras,icon,renderBoard,toast,clickStone,modal,close} from './ui.js'
 let cards,card,h,hint,choice,message,passed,assisted,mode,busy,session=0
@@ -56,6 +57,7 @@ function draw(animate=false){
  if(done)$('#drill-why').textContent=card.reason
 }
 function logResult(clean){
+ noteTry('d'+card.id,card.lesson,clean)
  card.attempts++
  if(clean)card.mastered=true
  else if(!passed)card.mastered=false

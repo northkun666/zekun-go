@@ -1,4 +1,5 @@
 import {readCards} from './mistake-bank.js'
+import {noteTry} from './progress.js'
 import {study} from './study.js'
 import {stages,order} from './course.js'
 import {read,save,btn,icon,$,modal} from './ui.js'
@@ -75,6 +76,7 @@ export function quizHTML(i,j,pick){
 }
 export function answer(i,j,k){
  const key=i*2+j,q=study[i].quiz[j]
+ noteTry('q'+key,i+1,q.options[k]===q.answer)
  if(q.options[k]===q.answer){
   db.missed=db.missed.filter(x=>x!==key)
   mark(db.correct,key)

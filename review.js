@@ -1,5 +1,6 @@
 import {compute,cancelAI,levels} from './ai/client.js'
 import {collect} from './mistake-bank.js'
+import {archived} from './progress.js'
 import {start,label,index,nameOf,play} from './engine.js'
 import {$,icon,stone,read,save,btn,boardExtras,renderBoard,toast,clickStone} from './ui.js'
 const tutorial=[
@@ -18,7 +19,7 @@ const tutorial=[
 let record,seq,cursor,line,saved
 
 let active=false,picks=[],rank=0,mode=0,withReply=false,progress='',failed=false,session=0
-const principles={2:'气与提子',3:'金角银边',5:'打吃与长气',7:'断点与连接',18:'急所与大场'}
+const principles={2:'气与提子',3:'金角银边',5:'打吃与长气',7:'断点与连接',18:'急所与大场',23:'攻守次序',26:'弃子与先手',28:'官子的出入'}
 const coord=p=>p<0?'停一手':label(19,p)
 const hasCoach=()=>record?.mode==='ai'&&[1,2].includes(record.side)
 export function closeReview(){
@@ -94,14 +95,15 @@ function report(){
    <div class="report-head"><h1>关键手回看</h1><p id="report-status" role="status">${status}</p></div>
    ${content}
    ${note&&!progress&&!failed?saved?`<a class="drill-link" href="#drills-${record.date}-${note.ply}">${icon('puzzle')} 已存入 ${picks.length} 道错题 · 重练这手 ${icon('arrow',16)}</a>`:'<p class="fine">未能保存错题，请检查本机存储空间。</p>':'<a class="atlas-link" href="#drills">我的实战错题 →</a>'}
-   <p class="fine">仅分析你的落子，最多列出 6 手。点数为本机估算。</p>
+   <div class="row small-links"><a href="#academy">按失误选课 ${icon('right',14)}</a><small>最多 6 手 · 本机估算</small></div>
    <div class="steps">${btn('original','逐手回看','reset','outline')}${failed?btn('retry-review','重试','','primary'):note?btn('try-it','从这手前试下','','primary'):'<a class="primary" href="./play/#ai">再来一局</a>'}</div>`
  if(note)$('#reason').textContent=note.reason
 }
 
-export function openReview(demo=false){
+export function openReview(demo=false,archiveDate=null){
  closeReview();picks=[];rank=mode=0;failed=withReply=false;progress=''
- record=demo?null:read('record',null)
+ record=demo?null:archiveDate?archived().find(g=>g.date===archiveDate):read('record',null)
+ if(archiveDate&&!record){location.hash='games';return}
  if(record?.n!==19)record=null
  seq=[start(19)]
  for(const p of record?.moves??tutorial.map(x=>index(19,x[0]))){
@@ -121,8 +123,8 @@ function show(animate=false){
  $('#tools').innerHTML=`<span class="whose">${stone(s.turn)} ${line?'试下 · '+nameOf(s.turn)+'棋':'第 '+cursor+' 手'}</span><div class="row">${line?btn('revert','撤回','undo','',line.length===cursor+1):''}${boardExtras()}</div>`
  $('#panel').innerHTML=`<div class="eyebrow"><div class="lesson-tag"><span>复盘室</span>十九路</div>
  ${read('record',null)?btn('switch',record?'教学示例':'最近对局','book','catalog'):''}</div>
- <div class="intro"><h1>${line?'变化图':record?'最近一局':'布局示范'}</h1>
- <p>${line?'从第 '+cursor+' 手后另走了 '+(line.length-1-cursor)+' 手，原谱不变。':record?'本机最近结束的对局 · '+new Date(record.date).toLocaleDateString():'跟着这段开局逐手看方向。完成对局后，这里会保留最近一局。'}</p></div>
+ <div class="intro"><h1>${line?'变化图':record?location.hash.startsWith('#review-')?'棋谱回看':'最近一局':'布局示范'}</h1>
+ <p>${line?'从第 '+cursor+' 手后另走了 '+(line.length-1-cursor)+' 手，原谱不变。':record?'本机记录 · '+new Date(record.date).toLocaleDateString():'跟着这段开局逐手看方向。完成对局后，可在「我的棋院」查看历史棋谱。'}</p></div>
  <div class="exercise"><h3>${who}</h3><p>${line?'点击空点交替落子，比较不同选择。':!cursor?'黑先，想一想第一手要放在哪个角。':record?'看对手上一手的目的。回退一步，再试一个你当时考虑过的落点。':tutorial[cursor-1][1]}</p>
  <input type="range" id="seek" min="0" max="${n}" value="${cursor}" aria-label="回看第几手" ${line?'disabled':''}>
  <div class="row playback">${btn('backward','上一手','left','',!!line||!cursor)}<small>${cursor} / ${n}</small>${btn('forward','下一手','right','',!!line||cursor===n)}</div></div>

@@ -132,6 +132,13 @@ function explain(before,actual,alt){
       else facts.push('两个落点都值得推演。建议手走在'+area+'，落下后有 '+group(alt.b,q).liberties.size+' 口气。比较对手应手后双方的出路。')
     }
   }
+  if(lesson===18&&b.filter(Boolean).length>=175){
+    lesson=28
+    facts.push('收官时还要比较双方先走能改变多少空点。')
+  }else if(lesson===18&&b.filter(Boolean).length>=44){
+    lesson=distance(p,q)>7?26:23
+    facts.push(lesson===26?'脱先前，检查原处的棋能否承受对方连走一手。':'先确认哪块棋需要照应，再决定攻守顺序。')
+  }
   return {reason:facts.join(''),lesson}
 }
 

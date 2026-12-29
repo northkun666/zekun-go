@@ -1,4 +1,4 @@
-import {around,group,label} from '../engine.js'
+import {around,group,label,play} from '../engine.js'
 import {candidates} from './strategy.js'
 
 const xy=p=>[p%19,Math.floor(p/19)]
@@ -35,6 +35,44 @@ function sector(p){
  const [x,y]=xy(p),l=Math.min(x,18-x),t=Math.min(y,18-y)
  const v=y<9?'上':'下',u=x<9?'左':'右'
  return Math.max(l,t)<=5?u+v+'角':Math.min(l,t)<=4?(l<t?u:v)+'边':'中腹'
+}
+// The first two hints deliberately contain no coordinates or point markers.
+export function clues(history,pick){
+ const area=pick.p<0?'全盘':sector(pick.p)
+ const opening=phaseOf(history)===0
+ const hints={
+  2:['对方有一串棋已经很紧。它还有几口气？','找出它最后的气，算一算提完后自己的气。'],
+  5:['哪一块棋的气最少？先分清是谁有危险。','先试算打吃和逃跑。若能同时延长自己的气、压缩对手的气，优先考虑。'],
+  7:['找找相邻但还没连在一起的两块棋。','假设让对方先走，哪一个断点最难补？'],
+  12:['附近有两块弱棋，哪处能同时影响它们？','试找一个能同时打吃两块的点，再算对方能救几块。'],
+  21:['角里的空间都属于对方了吗？','比较从角内取地和让对方外围走厚的得失。'],
+  28:['先检查双方边界，还有哪段没有封住？','分别设想黑先和白先，比较哪些空点会易手。'],
+  30:['还有必须救的棋或没收完的边界吗？','核对双方死活和安全的公气。若继续下也不再得分，就可以考虑停手。']
+ }
+ const fallback=opening?['这里还有多大空间？比较角、边和中腹的效率。','先在容易围地的地方立足，同时给两边留出发展方向。']:
+  ['哪块棋需要照应？若对方先走会怎样？','找能兼顾自身安全和限制对方的着手，先算对方最强的应手。']
+ const [observe,idea]=hints[pick.lesson]||fallback
+ return ['看看'+area+'。'+observe,idea]
+}
+export function endCheck(h){
+ const {b,turn}=h.at(-1),seen=new Set(),atari=[],mixed=[]
+ for(let p=0;p<b.length;p++){
+   if(!b[p]){
+     const colors=around(19,p).map(q=>b[q])
+     if(colors.includes(1)&&colors.includes(2))mixed.push(p)
+   }else if(!seen.has(p)){
+     const g=group(b,p)
+     for(const q of g.points)seen.add(q)
+     if(g.liberties.size===1)atari.push({p,side:b[p],size:g.points.size})
+   }
+ }
+ atari.sort((a,b)=>Number(b.side===turn)-Number(a.side===turn)||b.size-a.size)
+ const danger=atari[0],late=phaseOf(h)>=2
+ return [
+   ['先看全局',late?'棋盘已较密。若大块棋都已安定，比较双方抢到边界后相差多少点，先走对方必须应的官子。':'还有较大开放区域的可能。先检查弱棋和大场，别急着用一手填自己的空。'],
+   ['核对死活',danger?(danger.side===1?'黑':'白')+'棋 '+coord(danger.p)+' 附近的 '+danger.size+' 子只剩一口气。先算能否提子、接回或做眼，一口气也不等于死棋。':'未发现只剩一口气的棋串。仍需检查两只真眼、对杀和双活。'],
+   ['再决定停手',mixed.length?'检查 '+mixed.slice(0,3).map(coord).join('、')+' 等黑白相邻的空点。它们未必是可填的公气，先排除双活和劫争。':'未找到紧邻双方的空点。再沿四边检查缺口，若没有安全得分的手段，再停一手。']
+ ]
 }
 export function describe(h,after){
  const {b,turn,caps,last}=h.at(-1),p=after.last
@@ -97,7 +135,18 @@ export function guide(history,evaluate,depth=3){
    h.push(next)
    if(pick.p===-1)break
  }
- return {line,phase:phaseOf(history)}
+ return {line,phase:phaseOf(history),clues:clues(history,line[0])}
+}
+export function compareLines(history,p,evaluate){
+ const first=play(history,p)
+ if(first.error||p<0)throw Error('请选择合法落点')
+ const recommended=guide(history,evaluate)
+ const best=recommended.line[0].p
+ const line=[{p,side:history.at(-1).turn,...describe(history,first)},...guide([...history,first],evaluate,2).line]
+ // The model evaluates from the next player's perspective, so reverse the sign.
+ const mine=evaluate([...history,first]).score
+ const other=evaluate([...history,play(history,best)]).score
+ return {...recommended,mine:line,difference:Math.round((mine-other)*10)/10}
 }
 export function deadCandidates(state,ownership){
  const seen=new Set(),dead=[]

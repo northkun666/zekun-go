@@ -2,7 +2,7 @@ import {play} from './engine.js'
 import {replay} from './play/session.js'
 
 const key='zkgo.game-errors.v1'
-export const categories={2:'提子',3:'布局',5:'打吃',7:'连接',18:'全局判断'}
+export const categories={2:'提子',3:'布局',5:'打吃',7:'连接',18:'全局判断',23:'攻守',26:'脱先',28:'收官'}
 export function validCard(card){
  if(!card||!Array.isArray(card.moves)||!Number.isSafeInteger(card.date)||!Number.isInteger(card.ply)||card.moves.length!==card.ply-1||card.moves.length>5000)return false
  if(![card.p,card.original].every(p=>Number.isInteger(p)&&p>=0&&p<361)||card.original===card.p)return false

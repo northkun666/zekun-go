@@ -80,6 +80,6 @@ export function sgf(history, result) {
   const n = history[0].n
   const point = p => p < 0 ? '' : String.fromCharCode(97+p%n,97+Math.floor(p/n))
   const moves = history.slice(1).map(s => ';'+(s.turn===2?'B':'W')+'['+point(s.last)+']').join('')
-  const re = result ? 'RE['+ (result==='和棋'?'0': (result[0]==='黑'?'B':'W')+'+'+(result.includes('认输')?'R':parseFloat(result.slice(2)))) +']' : ''
+  const re = result ? 'RE['+ (result==='和棋'?'0': (result[0]==='黑'?'B':'W')+'+'+(result.includes('超时')?'T':result.includes('认输')?'R':parseFloat(result.slice(2)))) +']' : ''
   return '(;GM[1]FF[4]CA[UTF-8]SZ['+n+']KM[7.5]RU[Chinese]AP[ZekunGo:1]'+re+moves+')'
 }

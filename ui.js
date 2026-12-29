@@ -15,6 +15,7 @@ if (matchMedia('(hover: hover) and (prefers-reduced-motion: no-preference)').mat
   })
 }
 const icons={
+ clock:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0M12 6v6l4 2',
  sun:'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5',
  moon:'M20.8 14A9.2 9.2 0 0 1 10 3.2 9.2 9.2 0 1 0 20.8 14Z',
  compass:'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M16.5 7.5l-2.7 6.3-6.3 2.7 2.7-6.3z',
@@ -185,7 +186,7 @@ export function header(active){
   $('header').innerHTML=`<div class="mast">
     <a class="logo" href="${root}" aria-label="泽坤围棋首页"><img src="${root}assets/mark.svg" width="44" height="44" alt="">泽坤<span>围棋</span></a>
     <nav>${duel?`<strong>${icon('users',21)} 十九路对弈厅</strong>${btn('help','对弈规则','info')}`:
-      [['#plan','学习计划','list',3],['#lesson','互动课堂','book',0],['#atlas-1','棋理图解','layers',5],['#practice','专项练习','target',1],['#review','复盘室','reset',4]].map(([url,t,img,i])=>`<a href="${url}" ${i===active?'aria-current="page"':''}>${icon(img,18)}${t}</a>`).join('')}</nav>
+      [['#plan','计划','学习计划',3],['#lesson','课堂','互动课堂',0],['#atlas-1','图解','棋理图解',5],['#practice','练习','专项练习',1],['#review','复盘','复盘室',4],['#academy','我的棋院','我的棋院',9]].map(([url,t,title,i])=>`<a href="${url}" aria-label="${title}" title="${title}" ${i===active?'aria-current="page"':''}>${i===9?icon('chart',16):''}${t}</a>`).join('')}</nav>
     <div class="prefs">${tool('music','music','背景音乐与落子音效')}${tool('wood','layers','切换页面主题与棋盘外观')}<b></b>${guide}<a class="gate" href="${duel?'../#lesson':'./play/'}">${icon(duel?'book':'users')}${duel?'返回教学':'对弈厅'}</a></div>
   </div>`
   musicBadge()

@@ -1,9 +1,10 @@
 import {setup} from './lessons.js'
+import {noteTry} from './progress.js'
 import {study} from './study.js'
 import {lines,playLine} from './lines.js'
 import {boards,stages} from './course.js'
 import {db,num,passQuiz,plan,persist,completed,quizHTML,answer,recap,mark,doneDay,mistakes} from './learning.js'
-const sections={4:()=>import('./review.js'),5:()=>import('./atlas.js'),6:()=>import('./drills.js'),7:()=>import('./demo.js'),8:()=>import('./welcome.js')}
+const sections={4:()=>import('./review.js'),5:()=>import('./atlas.js'),6:()=>import('./drills.js'),7:()=>import('./demo.js'),8:()=>import('./welcome.js'),9:()=>import('./academy.js')}
 let section,epoch=0
 import {puzzles,topics,variant} from './puzzles.js'
 import {index,play,count,label,group,nameOf} from './engine.js'
@@ -11,6 +12,8 @@ import {$,icon,stone,btn,renderBoard,modal,toast,close,header,bind,boardExtras,c
 
 let mode,id,q,h,step,rotation,hint,wrong,error,done,auto,busy,pending,forget,inspect
 let phase,quiz,pick,trial,reference
+const puzzleLessons=[2,4,2,5,6,7,12,13,14,9,11,9]
+let helped=false
 const panel=$('#panel')
 // Explicit lesson links and the separate match page always take priority.
 if(!location.hash&&!['guide-seen','month','progress','record','demo-step'].some(key=>read(key,null)!=null)){
@@ -27,12 +30,13 @@ async function enter(){
   const route=location.hash
   const term=/^#atlas(?:-(\d+))?$/.exec(route)
   const drills=/^#drills(?:-(\d+-\d+))?$/.exec(route)
-  mode=term?5:drills?6:({'#practice':1,'#plan':3,'#review':4,'#demo':7,'#guide':8})[route]||0
-  $('main').hidden=[3,5,8].includes(mode);$('#plan').hidden=!$('main').hidden
+  const old=/^#review-(\d+)$/.exec(route)
+  mode=term?5:drills?6:old?4:({'#practice':1,'#plan':3,'#review':4,'#demo':7,'#guide':8,'#academy':9,'#games':9,'#weekly':9})[route]||0
+  $('main').hidden=[3,5,8,9].includes(mode);$('#plan').hidden=!$('main').hidden
   if($('#plan').hidden)$('#plan').replaceChildren()
-  $('#plan').setAttribute('aria-label',term?'棋理图解':mode===8?'新手指南':'三十天学习计划')
+  $('#plan').setAttribute('aria-label',term?'棋理图解':mode===9?'我的棋院':mode===8?'新手指南':'三十天学习计划')
   document.body.classList.toggle('school',mode===0)
-  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室','棋理图解','实战错题','全局示范','新手指南'][mode]
+  document.title='泽坤围棋 · '+['互动课堂','专项练习','','学习计划','复盘室','棋理图解','实战错题','全局示范','新手指南','我的棋院'][mode]
   header(mode===6?1:mode===7?3:mode)
   document.body.dataset.page=mode
   window.scrollTo(0,0)
@@ -44,6 +48,7 @@ async function enter(){
       const next=await sections[mode]()
       if(current!==epoch)return
       section=next
+      if(mode===9)return next.academy(el,route.slice(1))
       if(mode===8){
         next.welcome(el)
         save('guide-seen',true)
@@ -52,7 +57,7 @@ async function enter(){
       if(term)return next.atlas(Number(term[1]))
       if(drills)return next.openDrills(drills[1])
       if(mode===7)return next.openDemo()
-      return next.openReview()
+      return next.openReview(false,old?Number(old[1]):null)
     }catch(error){
       if(current!==epoch)return
       console.warn('页面加载失败',error.message)
@@ -69,6 +74,7 @@ async function enter(){
 function load(next,rot=0,tab=0){
   clearTimeout(pending);clearTimeout(forget);close()
   id=next;rotation=rot;phase=mode?1:tab;trial=reference=null;quiz=0;pick=null
+  helped=false
   q=mode?variant(id,rotation):boards[id]
   h=setup(q);step=0
   wrong=error=inspect=null;hint=busy=done=auto=false
@@ -113,6 +119,7 @@ function move(p,byDemo=false){
   }
   const s=play(h,p),answer=index(q.n,q.line[step])
   if(s.error||p!==answer){
+    if(mode===1&&!byDemo)noteTry('p'+id,puzzleLessons[id],false)
     wrong=p
     error=s.error||('落在 '+label(q.n,p)+' 是合法的，但还没达到这一步的目标。')
     if(q.pre&&s.error?.includes('重现'))error='这里是劫，不能立刻提回。先在左上角找劫材。'
@@ -123,6 +130,7 @@ function move(p,byDemo=false){
   clickStone();h.push(s);step++;hint=false
   if(step===q.line.length){
     done=true
+    if(mode===1&&!auto)noteTry('p'+id,puzzleLessons[id],!helped)
     if(!auto)mark(mode?db.puzzles:db.placed,id)
     render(true)
     return
@@ -263,6 +271,7 @@ bind(move,a=>{
   if(mode===4)return section?.reviewAction(a)
   if(mode===6)return section?.drillAction(a)
   if(mode===7)return section?.demoAction(a)
+  if(mode===9)return section?.academyAction(a)
   if(mode===3||mode===5||mode===8)return
   if(a==='line'){
     clearTimeout(forget);resetTrial()
@@ -283,7 +292,7 @@ bind(move,a=>{
   if(a==='trial-reset'){trial=setup(q);trialView()}
   if(a==='trial-end'){trial=null;render()}
   if(a==='menu')catalog()
-  if(a==='hint'){resetTrial();hint=!hint;render()}
+  if(a==='hint'){resetTrial();hint=!hint;if(hint)helped=true;render()}
   if(a==='demo'){
     const cancel=auto&&!done
     load(id,rotation,1)

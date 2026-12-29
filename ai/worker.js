@@ -29,6 +29,11 @@ self.onmessage=async({data})=>{
       return
     }
     await loadNet(id)
+    if(type==='branches'){
+      const {compareLines}=await import('./coach.js')
+      postMessage({id,result:compareLines(h,data.p,evaluate)})
+      return
+    }
     if(type==='compare'){
       const {play}=await import('../engine.js')
       const {describe}=await import('./coach.js')

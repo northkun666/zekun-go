@@ -1,10 +1,13 @@
-import {start,label,count,nameOf,sgf} from '../engine.js'
+import {start,play,label,count,nameOf,sgf} from '../engine.js'
 import {$,icon,stone,btn,tool,renderBoard,modal,toast,close,header,read,save,bind,boardExtras,clickStone} from '../ui.js'
 import {fresh,replay,apply} from './session.js'
 import {connect,randomCode,validCode} from './online.js'
 import {levels,compute,cancelAI} from '../ai/client.js'
 
-import {guide,guideCard,ask,clearHint,preview} from './guide.js'
+import {guide,guideCard,previewControls,ask,clearHint,preview,teachingMode,modes,modeMenu,hintDialog,currentLine,endMenu,point} from './guide.js'
+import {archive,assistance} from '../progress.js'
+import {flagFall,ruleLabel} from './clock.js'
+import {newClock,clockStrip,timerButton,timeMenu,alignClock,runTick,stopTick,clockCopy,receivedClock} from './timing.js'
 import {modelGame} from '../game-data.js'
 import {direct,packet,unpack} from './direct.js'
 let guided=false
@@ -30,10 +33,12 @@ async function respond(){
       compute({type:'move',moves:game.moves,side:myColor(),level}),
       new Promise(resolve=>setTimeout(resolve,430))
     ])
-    if(current!==token)return
+    const now=Date.now()
+    if(current!==token||expired(now))return
     const error=apply(game,historyList,3-myColor(),'move',p,true)
     if(error)throw Error(error)
     thinking=false
+    alignClock(game,true,true,now)
     finishUpdate(len)
   }catch{
     if(current!==token)return
@@ -58,7 +63,31 @@ document.addEventListener('keydown',e=>{
 })
 
 let transfer=0,manual=false,attempt=0
+const clockBar=document.createElement('div')
+clockBar.id='match-time'
+$('.table').prepend(clockBar)
+let loading=false
+function newGame(side){
+  return {...fresh(size,side),clock:newClock(),hints:{}}
+}
+function timeOut(){
+  interrupt();close()
+  if(!offline)sync()
+  cache();display()
+}
+function expired(now){
+  if((offline||owner)&&game&&flagFall(game,now)){timeOut();return true}
+  return false
+}
+window.addEventListener('zkgo:loading',({detail})=>{
+  loading=!!detail?.loading
+  if(robot&&game?.clock&&!game.result){
+    alignClock(game,!loading&&!failed)
+    runTick(game,true,timeOut)
+  }
+})
 function resetTransport(){
+  stopTick();clockBar.replaceChildren()
   attempt++
   manual=false;transfer=0
   link?.stop();link=null;clearTimeout(syncTimer);awaiting=false
@@ -92,7 +121,7 @@ async function startDirect(host){
   resetTransport()
   const request=attempt
   manual=true;owner=host;offline=robot=guided=false
-  if(!game||!host){game=fresh(size,color|| (Math.random()>.5?2:1));historyList=replay(game)}
+  if(!game||!host){game=newGame(color|| (Math.random()>.5?2:1));historyList=replay(game)}
   else if(wasOwner===false)game.host=3-game.host
   game.request=0;game.confirm=0;endedAt=null
   code=null;status='loading'
@@ -123,6 +152,7 @@ function mailStart(input){
   resetTransport()
   offline=true;guided=robot=false;code=null;endedAt=null
   if(!existing)game=fresh(size)
+  game.clock=null
   game.request=0;game.confirm=0
   if(imported){
     game.moves=imported.moves
@@ -154,7 +184,7 @@ function discardMatch(){
 function cache(){
   if(robot){
     if(game.result||!game.moves.length){discardMatch();return}
-    try{sessionStorage.setItem(localKey('ai'),JSON.stringify({level,side:myColor(),moves:game.moves,auto:guide.auto,startAt:game.startAt||0}))}catch{}
+    try{sessionStorage.setItem(localKey('ai'),JSON.stringify({level,side:myColor(),moves:game.moves,mode:guide.mode,hints:game.hints,clock:clockCopy(game.clock,true),startAt:game.startAt||0}))}catch{}
     return
   }
   if(!code)return
@@ -167,16 +197,17 @@ function choices(pref,items,chosen){
   return '<div class="choices">'+items.map(([v,caption])=>btn(pref+v,caption,'',v===chosen?'picked':'')).join('')+'</div>'
 }
 function lobby(){
-  exitImmersion()
+  exitImmersion();stopTick();clockBar.replaceChildren()
   document.title='泽坤围棋 · '+(guided?'AI 陪练':robot?'人机对弈':'对弈厅')
   const paused=robot&&getCache('ai')
+  panel.classList.remove('preview-panel')
   $('main').classList.add('lobby')
   renderBoard(start(size,'D16 Q4 C6 F4 Q10 K16 Q14 P17 D10 C15','D4 Q16 F3 H3 N17 O16 R14 E17 D17 P16'),{canPlay:false})
   $('#tools').innerHTML=`<span class="whose">${stone(1)} ${size} 路 · 开局示例</span><div class="row">${boardExtras()}</div>`
-  panel.innerHTML=`<h1>${guided?'AI 陪练':robot?'人机对弈':'双人对弈'}</h1>
+  panel.innerHTML=`<div class="match-heading"><h1>${guided?'AI 陪练':robot?'人机对弈':'双人对弈'}</h1>${timerButton()}</div>
     <div class="tabs modes">${btn('coach','AI 陪练','hint',guided?'picked':'')}${btn('ai','人机对弈','grid',robot&&!guided?'picked':'')}${btn('online','在线对弈','wifi',offline?'':'picked')}${btn('local','同屏对弈','users',offline&&!robot?'picked':'')}</div>
     <div class="rules">${icon('grid')} 19 × 19 路　·　面积计分　·　白贴 7.5 点</div>
-    ${guided?'<div class="coach-lead"><strong>从第一手带你走到数棋</strong><p>每回合标出推荐落点，讲清理由。可预演应手，也可以随时切换成自己先想。</p><a href="../#demo">先看完整示范局 '+icon('arrow',15)+'</a></div>':''}
+    ${guided?'<div class="coach-lead"><strong>从跟下到独立判断</strong><p>前 8 手示范选点，接着 12 手只提示方向，之后由你独立下。随时能展开三级提示或试算自己的选择。</p><a href="../#demo">先看完整示范局 '+icon('arrow',15)+'</a></div>':''}
     ${robot?`<div class="field level"><h3>对手棋力</h3>${choices('level',levels.map((name,i)=>[i,name]),level)}<p class="fine">${descriptions[level]}</p></div>`:''}
     ${offline&&!robot?'<div class="exercise"><h3>共用一块棋盘</h3><p>黑先白后，两人轮流落子。双方依次停一手后，标记死子并确认计分。</p><small>面积计分 · 白贴 7.5 点 · 不限时</small></div>':`
     <div class="field"><h3>我方执子</h3>${choices('color',[[1,stone(1)+'黑棋'],[2,stone(2)+'白棋'],[0,'随机']],color)}</div>`}
@@ -217,33 +248,53 @@ function showRoom(){
 function display(animate=false){
   if(!game){lobby();return}
   $('main').classList.remove('lobby')
+  const authority=offline||owner
+  if(authority||!connected())alignClock(game,connected()&&!failed&&!loading)
+  clockBar.innerHTML=clockStrip(game.clock)
+  runTick(game,authority,timeOut)
   const s=historyList.at(-1)
   const me=myColor(),scoring=game.scoring,end=game.result,marking=scoring||game.final
   const result=marking?count(s,game.dead):null
-  if(end&&game.moves.length){
-    endedAt??=Date.now()
-    save('record',{n:size,moves:game.moves,date:endedAt,...(robot?{mode:'ai',side:me,level,startAt:game.startAt||0}:{})})
+  if(end&&!endedAt){
+    endedAt=Number.isSafeInteger(game.finished)?game.finished:Date.now()
+    game.finished=endedAt
+    const startAt=game.startAt||0
+    const record={n:size,moves:game.moves,date:endedAt,result:end,side:offline&&!robot&&!transfer?0:me,
+      mode:robot?'ai':transfer?'mail':offline?'shared':'online',timing:ruleLabel(game.clock),
+      ...(robot?{level,startAt,...assistance(game.moves,me,startAt,game.hints||{})}:{})}
+    if(game.moves.length)save('record',record)
+    if(!portable&&!archive(record))toast('存储空间不足，请先下载本局棋谱')
+    cache()
   }
   const myTurn=me===s.turn,enabled=connected()&&!awaiting&&!end
   const live=enabled&&!game.request&&(myTurn||scoring)
   const last=s.last==null?'未落子':s.last<0?'停一手':label(s.n,s.last)
   const practice=robot&&!end&&!scoring, demo=practice&&guide.step>0
   // Show the full panel for scoring, reconnecting and decisions requiring consent.
-  const canImmerse=connected()&&!end&&!scoring&&!game.request&&!demo&&!failed&&(!transfer||myTurn)
+  const canImmerse=connected()&&!end&&!scoring&&!game.request&&!demo&&!guide.selecting&&!failed&&(!transfer||myTurn)
   if(!canImmerse)exitImmersion()
   if(canImmerse)document.body.classList.remove('full')
   const immersive=document.body.classList.contains('immersive')
-  if(practice&&myTurn&&guide.auto&&!guide.busy&&!guide.result&&!guide.error){
-    ask(game,display,false,animate)
+  const mode=teachingMode(game)
+  if(practice&&myTurn&&mode!=='solo'&&!guide.selecting&&!guide.busy&&!guide.result&&!guide.error){
+    ask(game,display,false,animate,mode==='full'?3:1)
     return
   }
-  const target=practice&&!demo&&myTurn?guide.result?.line?.[0].p:null
+  if(practice&&myTurn&&guide.stage&&guide.result?.line){
+    const hints=game.hints??={}
+    const i=game.moves.length
+    if((hints[i]||0)<guide.stage){hints[i]=guide.stage;cache()}
+  }
+  const target=practice&&!demo&&!guide.selecting&&myTurn&&guide.stage===3?guide.result?.line?.[0].p:null
   const aiTurn=practice&&!myTurn&&!failed
-  renderBoard(demo?preview(historyList):s,{target,canPlay:!!live&&!demo,preview:scoring?0:s.turn,dead:game.dead,owners:result?.owners,animate,before:animate?historyList.at(-2):null,thinking:aiTurn||guide.busy})
-  const turnLabel=demo?'预演 · 第 '+guide.step+' 手':end?'对局结束':scoring?'确认死子':!connected()?'等待连接':aiTurn?'AI 思考中':nameOf(s.turn)+'棋落子'
-  const hint=practice&&myTurn?(demo?btn('show-real','实战','back'):btn('hint-ai',guide.busy?'分析中':target!=null?target<0?'建议停手':label(19,target):'提示','hint','',guide.busy)):''
+  renderBoard(demo?preview(historyList):s,{target,canPlay:!!live&&!demo&&!guide.comparing,preview:scoring?0:s.turn,dead:game.dead,owners:result?.owners,animate,before:animate?historyList.at(-2):null,thinking:aiTurn||guide.busy})
+  const turnLabel=guide.selecting?'试算选点':demo?'预演 · 第 '+guide.step+' 手':end?'对局结束':scoring?'确认死子':!connected()?'等待连接':aiTurn?'AI 思考中':nameOf(s.turn)+'棋落子'
+  const cue=target!=null?(target<0?'建议停手':label(19,target)):guide.stage?'提示 '+guide.stage+'/3':'提示'
+  const hint=practice&&myTurn?(demo?btn('show-real','实战','back'):guide.selecting?btn('compare','取消试算','back'):btn('hint-ai',guide.busy?'分析中':cue,'hint','',guide.busy)):''
   const undoDisabled=!enabled||game.moves.length<(robot?(game.startAt??me-1)+1:1)
-  if(immersive){
+  if(demo){
+    $('#tools').innerHTML=previewControls()
+  }else if(immersive){
     const status=awaiting?'同步中…':!myTurn&&!robot?'对手思考中':turnLabel
     $('#tools').innerHTML=`<span class="whose" role="status">${stone(s.turn)}${status}<small>已下 ${game.moves.length} 手</small></span>
       <div class="row">${hint}${transfer?'':btn('undo','悔棋','undo','',undoDisabled)}${btn('pass','停一手','','',!live)}</div>
@@ -252,7 +303,7 @@ function display(animate=false){
     $('#tools').innerHTML=`<span class="whose" role="status">${stone(s.turn)}${turnLabel}</span>
       <div class="row">${hint}${btn('save','棋谱','download','',!game.moves.length)}<b></b>${boardExtras(canImmerse)}</div>`
   }
-  if(!connected()&&!end){if(manual)directError();else showRoom();return}
+  if(!connected()&&!end){panel.classList.remove('preview-panel');if(manual)directError();else showRoom();return}
   let caption=end|| (scoring?'终局计分':robot?myTurn?'轮到你了':failed?'计算中断':'AI 思考中':offline?nameOf(s.turn)+'棋落子':awaiting?'同步中…':myTurn?'轮到你了':'对手思考中')
   let text=end?'本局共 '+game.moves.length+' 手，可下载棋谱复盘。':scoring?'点击棋子标记或取消整块死子，小方块代表归属。双方确认后结束。':game.moves.length?'第 '+game.moves.length+' 手 · '+nameOf(3-s.turn)+'棋 '+last:'黑棋先行，在交叉点落子。'
   if(robot&&!end){
@@ -273,16 +324,18 @@ function display(animate=false){
     caption=scoring?'终局计分':myTurn?'轮到你了':'等待对方回传'
     if(!scoring)controls=myTurn?btn('pass','停一手','','primary'):''
   }
-  if(demo)controls=btn('show-real','回到实战','back','outline')+btn('follow','按建议下','check','primary')
+  if(demo)controls=btn('compare','换个点试算','shuffle','outline')+btn('follow',guide.result.mine?(currentLine()[0].p===-1?'停一手':'下 '+point(currentLine()[0].p)):'按建议下','check','primary')
+  if(guide.selecting)controls=''
   if(game.request&&!end){
     const byMe=game.request===me
     caption=byMe?'等待对方同意':'对手申请悔棋'
     text='同意后，棋盘会撤回最后一手。'
     controls=byMe?btn('cancel','撤销申请','','outline'):btn('no','拒绝','','outline')+btn('yes','同意悔棋','','primary')
   }
+  panel.classList.toggle('preview-panel',!!demo)
   panel.innerHTML=`
-    <div class="eyebrow"><div class="lesson-tag"><span>${transfer?'传棋 · 你执'+nameOf(me):manual?'交换码直连':robot?guide.auto?'AI 陪练':'人机对弈':offline?'同屏对弈':'在线对弈'}</span>${s.n} 路</div>${offline||manual?'':btn('copy-code',code,'copy','catalog')}</div>
-    <div class="intro"><h1>${demo?'预演变化':caption}</h1><p role="status">${demo?'示范一种可能的下法，实战棋谱保持不变。':text}</p></div>
+    <div class="eyebrow"><div class="lesson-tag"><span>${transfer?'传棋 · 你执'+nameOf(me):manual?'交换码直连':robot?guide.mode==='gradual'?'渐进陪练':guide.mode==='solo'?'人机对弈':'AI 陪练':offline?'同屏对弈':'在线对弈'}</span>${s.n} 路</div>${practice?btn('guide-toggle',modes[mode]+icon('right',14),'','mode-picker',!myTurn||demo||guide.selecting):offline||manual?'':btn('copy-code',code,'copy','catalog')}</div>
+    <div class="intro"><h1>${guide.selecting?'先选一个落点':demo?guide.result.mine?'落子对比':'预演变化':caption}</h1><p role="status">${demo?guide.result.mine?'切换两种下法，逐手查看对方可能的应对。':'示范一种可能的下法，实战棋谱保持不变。':text}</p></div>
     ${robot&&!end?guideCard(historyList,myTurn,scoring):''}
     <div class="players${practice?' compact-players':''}">${[1,2].map(c=>`<div class="player ${!end&&!scoring&&s.turn===c?'turn':''}">
       ${stone(c)}<div><h3>${nameOf(c)}棋 ${robot?'<small>'+(me===c?'你':'AI · '+levels[level])+'</small>':!offline?'<small>'+(me===c?'你':'对手')+'</small>':''}</h3>
@@ -292,25 +345,34 @@ function display(animate=false){
     <div class="steps">${controls}</div>
 
     ${end&&!robot&&game.moves.length&&!portable?'<a href="../#review" class="review-link">在复盘室逐手回看 '+icon('arrow')+'</a>':''}
+    ${end&&!portable?'<a class="academy-link" href="../#games">我的棋院 · 查看本局记录 '+icon('arrow',15)+'</a>':''}
     ${!end?`<div class="row ends">${btn('leave',offline?'离开本局':'离开房间','back')}${transfer?'':btn('resign','认输','flag','',!enabled)}</div>`:''}`
   if(robot)respond()
 }
 function sync(error){
-  link?.send({type:'sync',game,error})
+  if(owner)alignClock(game,connected())
+  if(game.result)game.finished??=Date.now()
+  link?.send({type:'sync',game:{...game,clock:clockCopy(game.clock)},error})
 }
 function finishUpdate(previous,error){
   clearTimeout(syncTimer);awaiting=false
   let s=historyList.at(-1)
   const placed=previous<game.moves.length&&s.last>=0
-  if(robot)clearHint()
+  if(robot){
+    clearHint()
+    if(previous>game.moves.length)for(const k of Object.keys(game.hints||{}))if(+k>=game.moves.length)delete game.hints[k]
+  }
   if(placed)clickStone(s.turn===1)
   cache();display(placed)
   if(error)toast(error)
 }
 function receive(m){
   if(owner&&m.type==='do'){
+    const now=Date.now()
+    if(expired(now))return
     const len=game.moves.length
     const err=m.rev!==game.rev?'局面已更新，请重试':apply(game,historyList,3-game.host,m.op,m.p)
+    if(!err)alignClock(game,true,m.op==='move',now)
     sync(err)
     if(!err)finishUpdate(len)
   }else if(!owner&&m.type==='sync'){
@@ -323,8 +385,9 @@ function receive(m){
     try{
       const next=replay(incoming)
       if(!Array.isArray(incoming.dead)||incoming.dead.some(p=>!Number.isInteger(p)||!next.at(-1).b[p]))return
+      incoming.clock=receivedClock(incoming.clock)
       if(incoming.result)incoming.result=incoming.final?count(next.at(-1),incoming.dead).result:
-        incoming.result==='黑胜（白认输）'?'黑胜（白认输）':'白胜（黑认输）'
+        ['黑胜（白认输）','白胜（黑认输）','黑胜（白超时）','白胜（黑超时）'].includes(incoming.result)?incoming.result:'白胜（黑认输）'
       const len=game.moves.length
       game=incoming;historyList=next;status='playing'
       finishUpdate(len,m.error)
@@ -334,6 +397,8 @@ function receive(m){
 function act(op,p){
   if(!connected()||awaiting||game.result)return
   if(offline||owner){
+    const now=Date.now()
+    if(expired(now))return
     const len=game.moves.length
     if(robot&&op==='undo'&&len<=(game.startAt??myColor()-1))return
     const undoPair=robot&&op==='undo'&&historyList.at(-1).turn===myColor()
@@ -341,6 +406,7 @@ function act(op,p){
     if(error){toast(error);return}
     if(robot&&(op==='undo'||game.result))interrupt()
     if(undoPair)apply(game,historyList,myColor(),'undo',null,true)
+    alignClock(game,!failed&&!loading,op==='move',now)
     if(!offline)sync()
     finishUpdate(len)
   }else{
@@ -353,7 +419,8 @@ function act(op,p){
 function join(c,hosting,stored=null){
   guided=robot=offline=false;endedAt=null;code=c;owner=hosting
   seat=stored?.seat||(owner?'':randomCode(24))
-  game=stored?.game||fresh(size,color||(Math.random()>.5?2:1))
+  game=stored?.game||newGame(color||(Math.random()>.5?2:1))
+  if(stored&&game.clock)game.clock.side=0
   historyList=replay(game)
   history.replaceState(null,'','#'+code)
   cache();status='loading';message='正在连接房间…';display()
@@ -361,7 +428,7 @@ function join(c,hosting,stored=null){
   link=connect({code,owner,seat,ticket:owner?null:seat,onReceive:receive,
     onStatus:(s,t)=>{
       clearTimeout(syncTimer);awaiting=false
-      status=s;message=t;display()
+      status=s;message=t;display();cache()
     },
     onJoin:guest=>{
       status='playing'
@@ -394,7 +461,14 @@ function saveRecord(){
 function move(p){
   if(!game){toast('这是开局示例，请先开始对弈');return}
   if(!connected()||game.result||awaiting)return
+  if(robot&&guide.comparing){toast('正在对比两种走法');return}
   if(robot&&guide.step){toast('预演中，请先回到实战');return}
+  if(robot&&guide.selecting){
+    const check=play(historyList,p)
+    if(check.error){toast(check.error);return}
+    ask(game,display,false,false,3,p)
+    return
+  }
   if(game.request){toast('请先处理悔棋申请');return}
   if(game.scoring){act('mark',p);return}
   if(myColor()!==historyList.at(-1).turn){toast('还没轮到你');return}
@@ -403,6 +477,7 @@ function move(p){
 header(2)
 bind(move,a=>{
   if(a==='immerse'){toggleImmersion();return}
+  if(a==='timer'){timeMenu();return}
   if(a==='help')modal('对弈规则',`<p><strong>落子</strong>　黑先白后，交替在空交叉点上落子。无气的棋子会被提走。禁止自杀和重现之前的全盘棋形。</p><br>
   <p><strong>终局</strong>　双方连续停一手，点选死子后确认。若对死活有分歧，点击继续对局，下到双方认可。</p><br>
   <p><strong>计分</strong>　十九路面积计分。活子和仅由己方围住的空点各计 1 点，剩余公气不分给双方。白贴 7.5 点，提子不另加分。</p><br>
@@ -446,43 +521,56 @@ bind(move,a=>{
       if(paused.startAt&&paused.startAt<=restored.moves.length)restored.startAt=paused.startAt
       restored.scoring=states.at(-1).passes===2
       level=Number.isInteger(paused.level)&&levels[paused.level]?paused.level:0
-      guide.auto=!!paused.auto
+      guide.mode=Object.hasOwn(modes,paused.mode)?paused.mode:paused.auto?'full':'solo'
+      restored.hints=paused.hints||{};restored.clock=receivedClock(paused.clock)
       game=restored;historyList=states;endedAt=null;display()
     }catch{discardMatch();lobby();toast('上局棋谱不完整，请重新开局')}
   }
   if(a==='start'){
-    if(robot){discardMatch();clearHint();guide.auto=guided}
+    if(robot){discardMatch();clearHint();guide.mode=guided?'gradual':'solo'}
     endedAt=null
-    if(offline){game=fresh(size,robot?(color|| (Math.random()>.5?2:1)):1);historyList=replay(game);display()}
+    if(offline){game=newGame(robot?(color|| (Math.random()>.5?2:1)):1);historyList=replay(game);display()}
     else join(randomCode(),true)
   }
   if(robot&&game&&!game.result){
-    if(a==='guide-toggle'){
-      guide.auto=!guide.auto
-      if(!guide.auto){if(guide.busy)cancelAI();clearHint()}
-      cache();display()
+    if(a==='guide-toggle')modeMenu(game)
+    if(a.startsWith('mode-')&&Object.hasOwn(modes,a.slice(5))){
+      close()
+      if(guide.busy)cancelAI()
+      clearHint();guide.mode=a.slice(5);cache();display()
     }
-    if(a==='hint-ai'&&!guide.busy){
-      if(guide.result){
-        if(document.body.classList.contains('immersive')){
-          const {p,theme,why}=guide.result.line[0]
-          modal('建议'+(p<0?'停一手':'下在 '+label(size,p)),`<p><strong>${theme}</strong></p><p>${why}</p><div class="steps dialog-actions">${btn('close','自己试下','','outline')}${btn('follow','按建议下','check','primary')}</div>`)
-          return
-        }
-        if(document.body.classList.contains('full'))$('[data-act=full]').click()
-        panel.querySelector('.advice')?.scrollIntoView({block:'nearest'})
-      }else ask(game,display)
+    if(a==='end-check')endMenu(historyList,false)
+    if(a==='compare'&&!guide.busy){
+      guide.step=0;guide.mine=false
+      guide.selecting=!guide.selecting
+      display()
+      if(guide.selecting)$('.wood').scrollIntoView({block:'nearest'})
+    }
+    if(a==='branch-mine'||a==='branch-best'){
+      guide.mine=a==='branch-mine';guide.step=Math.min(guide.step,currentLine().length);display()
+    }
+    if((a==='hint-ai'||a==='next-hint')&&!guide.busy){
+      if(!guide.result){
+        ask(game,display).then(()=>{
+          if(guide.result?.line&&document.body.classList.contains('immersive'))hintDialog()
+        })
+      }else{
+        if(a==='next-hint'||!document.body.classList.contains('immersive')&&guide.stage<3){guide.stage=Math.min(3,guide.stage+1);display()}
+        if(document.body.classList.contains('immersive'))hintDialog()
+        else panel.querySelector('.advice')?.scrollIntoView({block:'nearest'})
+      }
     }
     if(a==='ask-score')ask(game,display,true)
     if(a==='mark-ai'&&game.scoring&&guide.result?.dead){
       game.dead=guide.result.dead.slice();game.rev++;clearHint();display()
     }
     if(a.startsWith('look-')&&guide.result){
-      guide.step=Number(a.at(-1));display()
+      guide.step=Number(a.at(-1));display();$('.table').scrollIntoView({block:'nearest'})
     }
-    if(a==='show-real'){guide.step=0;display()}
+    if(a==='show-real'){guide.step=0;guide.mine=false;display()}
     if(a==='follow'&&guide.result){
-      close();guide.step=0;act('move',guide.result.line[0].p)
+      const placed=currentLine()[0].p
+      close();guide.step=0;guide.mine=false;act('move',placed)
     }
   }
   if(a==='copy')copyText(invite())
@@ -501,7 +589,7 @@ bind(move,a=>{
   }
   if(a==='quit')leave()
   if(a==='pass'){
-    if(robot&&guide.auto&&!historyList.at(-1).passes)confirmOp('进入终局计分？','AI 会跟着停一手。先检查是否还有没封好的边界或公气，计分时仍可继续对局。','pass-agree')
+    if(robot&&guide.mode!=='solo'&&!historyList.at(-1).passes)endMenu(historyList,true)
     else act('move',-1)
   }
   if(a==='pass-agree'){close();act('move',-1)}
@@ -523,14 +611,17 @@ function restore(){
     if(!Number.isInteger(level)||!levels[level])level=guided?3:0
     if(from){
       const moves=modelGame.slice(0,Math.min(+from[1],modelGame.length-2))
-      guide.auto=true;endedAt=null
+      guide.mode='full';endedAt=null
       game={...fresh(size,1+moves.length%2),moves,startAt:moves.length};historyList=replay(game)
       history.replaceState(null,'',location.pathname+'#coach')
       cache();display()
     }else lobby()
   }
 }
-window.addEventListener('pagehide',()=>{interrupt();link?.stop()})
+window.addEventListener('pagehide',()=>{
+  if(game){if(offline||owner)alignClock(game,false);cache()}
+  stopTick();interrupt();link?.stop()
+})
 window.addEventListener('pageshow',e=>{if(e.persisted){if(code)restore();else if(game)display()}})
 window.addEventListener('hashchange',()=>{exitImmersion();document.body.classList.remove('full');close();interrupt();resetTransport();game=link=code=null;restore()})
 restore()
