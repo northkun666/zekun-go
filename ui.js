@@ -110,7 +110,7 @@ function floating(key,title,value){
   meter(el,title,value)
 }
 window.addEventListener('zkgo:loading',({detail})=>floating('model',detail?.loading,detail?.percent))
-const tracks=['','lake','rain'], names=['关闭音乐','湖上清弦','雨夜琴声']
+const tracks=['','lake','rain','river'], names=['关闭音乐','湖上清弦','雨夜琴声','江月辞']
 let track=read('track',0),volume=read('volume',45)
 if(document.documentElement.hasAttribute('data-portable'))track=0
 player.loop=true
